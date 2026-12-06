@@ -25,6 +25,8 @@ module.exports = C.handler(async (req, res) => {
   if (req.method === 'PUT' && body.type === 'menu') {
     const err = validateMenu(body.menu);
     if (err) return res.status(400).json({ error: err });
+    const prev = C.parse(await db.get(C.K.menu)) || {};
+    body.menu.migrations = prev.migrations || body.menu.migrations || [];
     await db.set(C.K.menu, JSON.stringify(body.menu));
     const ver = await C.bump('menu');
     return res.status(200).json({ ok: true, ver });

@@ -1,5 +1,6 @@
 /* RODEM 관리자 화면 — 색·글꼴·둥근 모서리는 shared/style.css 토큰을 그대로 사용 */
-body { background: var(--surface-1); color: var(--ink); font-family: var(--font-body); }
+body { background: var(--surface-1); color: var(--ink); font-family: var(--font-body); font-weight: 700; }
+/* 영문(Rosarivo·Open Sans)만 굵게 보이고, 한글(Jua·Gowun Dodum)은 원래 두께 그대로 (shared/style.css 의 font-weight 범위 참고) */
 button { cursor: pointer; border: none; background: none; color: inherit; }
 input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
@@ -35,8 +36,12 @@ input, select { font: inherit; color: inherit; }
 .brand { font-family: var(--font-display); font-size: 34px; letter-spacing: .06em; margin-right: 8px; }
 .tabs { display: flex; gap: 10px; }
 .spacer { flex: 1; }
-.sub { display: flex; align-items: center; gap: 10px; padding: 0 32px 16px; flex-wrap: wrap; }
-.sub .meta { color: var(--mocha); font-size: 14px; margin-right: auto; }
+.sub { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; padding: 0 32px 18px; }
+.sub .meta { color: var(--mocha); font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.subtabs { display: flex; gap: 14px; justify-content: center; }
+.subright { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.btn.big { height: 64px; min-width: 170px; padding: 0 34px; font-size: 24px; }
+@media (max-width: 1100px) { .sub { grid-template-columns: 1fr; } .subtabs, .subright { justify-content: flex-start; } }
 .net { font-size: 13px; color: var(--mocha); }
 .net.bad { color: #B3261E; font-weight: 600; }
 
@@ -144,3 +149,7 @@ table.agg tr.grp td { cursor: pointer; font-weight: 600; }
 #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; }
 #toast div { background: var(--ink-plum); color: #fff; padding: 12px 22px; border-radius: var(--radius-pill); box-shadow: var(--shadow-raised); margin-top: 8px; }
 table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-child(3) { width: 130px; }
+
+.login .caps { visibility: hidden; color: #C2410C; font-size: 14px; margin-top: 10px; }
+.login .caps.show { visibility: visible; }
+.login .hint { font-size: 13px; margin: 8px 0 20px; }

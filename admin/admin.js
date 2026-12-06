@@ -37,15 +37,20 @@
       '<div class="login"><div class="card">' +
       '<h1>RODEM</h1><p>관리자 비밀번호를 입력해 주세요</p>' +
       '<input id="pw" type="password" autocomplete="current-password" placeholder="비밀번호">' +
-      '<label><input id="remember" type="checkbox" checked> 이 기기에서 로그인 유지</label>' +
+      '<div id="caps" class="caps">⚠ Caps Lock 이 켜져 있어요</div>' +
+      '<p class="hint">컴퓨터를 껐다 켜기 전까지 로그인이 유지돼요</p>' +
       '<button class="btn primary" style="width:100%" data-act="login">들어가기</button>' +
       '<div class="err">' + esc(err || '') + '</div></div></div>';
     var pw = document.getElementById('pw'); pw.focus();
-    pw.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+    var caps = document.getElementById('caps');
+    var capsCheck = function (e) { if (e.getModifierState) caps.classList.toggle('show', e.getModifierState('CapsLock')); };
+    pw.addEventListener('keydown', function (e) { capsCheck(e); if (e.key === 'Enter') doLogin(); });
+    pw.addEventListener('keyup', capsCheck);
+    pw.addEventListener('mousedown', capsCheck);
   }
   function doLogin() {
-    var pw = document.getElementById('pw').value, remember = document.getElementById('remember').checked;
-    api.login(pw).then(function () { R.setPw(pw, remember); enter(); })
+    var pw = document.getElementById('pw').value;
+    api.login(pw).then(function () { R.setPw(pw); enter(); })
       .catch(function (e) { renderLogin(e.status === 401 ? '비밀번호가 틀렸어요' : '서버에 연결할 수 없어요 (' + e.message + ')'); });
   }
   function logout() {
@@ -112,13 +117,14 @@
       h += '<div class="sub"><span class="meta">' +
         (o.manual ? '수동 설정 중 · ' + R.timeStr(o.until) + '에 자동으로 돌아가요 <button class="btn sm" data-act="clearOverride">지금 자동으로</button>'
           : '자동 운영 중 · 일요일 09:30~10:35, 13:00~13:40') + '</span>' +
-        tabBtn2('sub', 'orders', '주문', S.sub) + tabBtn2('sub', 'soldout', '품절' + soldCount(), S.sub) +
+        '<span class="subtabs">' + bigTab('orders', '주문', S.sub) + bigTab('soldout', '품절' + soldCount(), S.sub) + '</span><span class="subright">' +
         '<button class="btn sm ' + (S.autoPrint ? 'on' : '') + '" data-act="autoPrint">자동출력 ' + (S.autoPrint ? 'ON' : 'OFF') + '</button>' +
         '<button class="btn sm ' + (S.printHere ? 'on' : '') + '" data-act="printHere" title="프린터가 연결된 컴퓨터 한 대만 켜 두세요">이 컴퓨터에서 출력 ' + (S.printHere ? 'ON' : 'OFF') + '</button>' +
-        '<button class="btn sm" data-act="resetNumber">번호 초기화</button></div>';
+        '<button class="btn sm" data-act="resetNumber">번호 초기화</button></span></div>';
     }
     el.innerHTML = h;
   }
+  function bigTab(v, label, cur) { return '<button class="btn big ' + (cur === v ? 'on' : '') + '" data-act="sub" data-v="' + v + '">' + label + '</button>'; }
   function tabBtn2(act, v, label, cur) { return '<button class="btn sm ' + (cur === v ? 'on' : '') + '" data-act="' + act + '" data-v="' + v + '">' + label + '</button>'; }
   function soldCount() {
     var so = S.st.soldout, n = R.allItems(menu()).filter(function (it) { return R.itemSoldout(it, so); }).length;

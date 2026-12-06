@@ -52,9 +52,22 @@
   }
 
   /* ---------- 서버 통신 ---------- */
-  function getPw() { try { return localStorage.getItem(PW_KEY) || sessionStorage.getItem(PW_KEY) || ''; } catch (e) { return ''; } }
-  function setPw(pw, remember) {
-    try { localStorage.removeItem(PW_KEY); sessionStorage.removeItem(PW_KEY); (remember ? localStorage : sessionStorage).setItem(PW_KEY, pw); } catch (e) {}
+  // 로그인 유지: 관리자 앱(4단계)에서는 컴퓨터를 껐다 켜기 전까지 유지(부팅 ID 비교),
+  // 브라우저에서는 창을 닫으면 다시 로그인.
+  function bootId() { return window.rodemNative && window.rodemNative.bootId ? String(window.rodemNative.bootId) : ''; }
+  function getPw() {
+    try {
+      var b = bootId();
+      if (b) { var v = JSON.parse(localStorage.getItem(PW_KEY) || 'null'); if (v && v.boot === b) return v.pw; localStorage.removeItem(PW_KEY); }
+      return sessionStorage.getItem(PW_KEY) || '';
+    } catch (e) { return ''; }
+  }
+  function setPw(pw) {
+    try {
+      var b = bootId();
+      if (b) localStorage.setItem(PW_KEY, JSON.stringify({ pw: pw, boot: b }));
+      else sessionStorage.setItem(PW_KEY, pw);
+    } catch (e) {}
   }
   function clearPw() { try { localStorage.removeItem(PW_KEY); sessionStorage.removeItem(PW_KEY); } catch (e) {} }
 
