@@ -91,7 +91,7 @@
     S.authed = true;
     poller = R.createPoller({
       orders: true,
-      onState: function (st) { S.st = st; S.netOk = true; autoPrint(st.orders); render(); },
+      onState: function (st) { if (S.soLocal) st.soldout = S.soLocal; S.st = st; S.netOk = true; autoPrint(st.orders); render(); },
       onOk: function () { if (!S.netOk) { S.netOk = true; renderTop(); } },
       onError: function (e) {
         if (e.status === 401) { R.clearPw(); poller.stop(); S.authed = false; renderLogin('비밀번호가 바뀌었어요. 다시 입력해 주세요'); return; }
@@ -209,9 +209,15 @@
     });
     return h;
   }
+  // 품절 저장: 빠르게 여러 번 눌러도 누른 순서대로 하나씩 저장하고,
+  // 저장이 끝나기 전에는 서버에서 받은 (예전) 품절 상태로 화면을 되돌리지 않음
+  var soQueue = Promise.resolve(), soPending = 0;
   function saveSoldout(so) {
-    S.st.soldout = so; renderTop(); renderMain();
-    api.saveSoldout(so).then(function () { poller.refresh(); }).catch(function (e) { toast('저장 실패: ' + e.message); poller.refresh(); });
+    S.st.soldout = so; S.soLocal = so; soPending++;
+    renderTop(); renderMain();
+    soQueue = soQueue.then(function () { return api.saveSoldout(so); })
+      .catch(function (e) { toast('품절 저장 실패: ' + e.message); })
+      .then(function () { if (--soPending === 0) { S.soLocal = null; poller.refresh(); } });
   }
 
   /* ---------- 매출 ---------- */
