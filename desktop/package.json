@@ -1,0 +1,38 @@
+{
+  "name": "rodem",
+  "productName": "RODEM",
+  "version": "1.0.0",
+  "description": "로뎀카페 관리자 앱",
+  "author": "RODEM CAFE",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "iconv-lite": "^0.6.3"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "cafe.rodem.admin",
+    "productName": "RODEM",
+    "copyright": "RODEM CAFE",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "printer.js", "build/icon.png", "package.json"],
+    "win": { "target": "nsis", "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "RODEM",
+      "uninstallDisplayName": "RODEM",
+      "artifactName": "RODEM-Setup-${version}.${ext}"
+    }
+  }
+}

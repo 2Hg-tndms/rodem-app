@@ -8,7 +8,7 @@
 | 1 | 서버 API (메뉴·품절·영업·주문·매출·영수증설정, rodem 인증) | ✅ 완료 (실제 DB 연결 확인: 5개 분류 · 25개 메뉴) |
 | 2 | 관리자 화면(웹): 카운터+품절 / 매출 / 편집 | ✅ 완료 (https://rodem-app.vercel.app/admin/) |
 | 3 | 키오스크 화면(웹) | ✅ 완료 (https://rodem-app.vercel.app/kiosk/) |
-| 4 | 관리자 앱 RODEM .exe + 출력 내장 | |
+| 4 | 관리자 앱 RODEM .exe + 출력 내장 | ✅ 빌드 완료 — 사용자 실제 출력 확인 대기 |
 | 5 | 영수증 디자인 탭 | |
 | 6 | 기존 매출 이전 + 앱 내부 사본 | |
 | 7 | 키오스크 앱 RODEM KIOSK .apk | |
@@ -17,7 +17,7 @@
 
 서버 주소: **https://rodem-app.vercel.app**
 
-다음: **4단계 관리자 앱 RODEM .exe** — Electron 으로 admin/ 감싸기, 출력 내장(rodemNative.print), bootId, GitHub Actions 빌드
+다음: **4단계 사용자 확인**(설치 → 로그인 → 재출력) 후 **5단계 영수증 디자인 탭**
 
 결정 사항 전체: claude.ai 프로젝트 문서 `RODEM-app-plan`
 
@@ -59,3 +59,13 @@
 
 ## 작은 글씨 (2026-12-07)
 - `--font-small`(Open Sans + 맑은 고딕/Noto Sans KR, 굵기 600) 와 `--text-small` 색: 관리자 보조 문구, 키오스크 영문 메뉴명·HOT/ICE·안내 문구에 사용. 큰 제목 글꼴은 그대로
+
+## 관리자 앱 RODEM (4단계, 2026-12-07)
+- `desktop/` — Electron 45 + electron-builder 26. `main.js`(창·출력·단축키) `preload.js`(window.rodemNative) `printer.js`(ESC/POS)
+- 창은 https://rodem-app.vercel.app/admin/ 을 그대로 엶 → 화면 수정은 앱 재설치 없이 반영. 연결 실패 시 "다시 시도" 화면(10초 자동 재시도)
+- `window.rodemNative` = { app:'RODEM', version, bootId, print(payload) }. bootId = 부팅 시각(분). print 는 관리자 화면 주소에서만 허용
+- 출력: 기존 server.js 의 주문증/영수증 그대로 이식 (주문증 옵션 세로2배, 합계 오른쪽 작게). 출력은 한 줄로 줄 세워 순서대로. 임시 .prn 은 %TEMP% → `copy /b` → `\\localhost\SEWOO`
+- 창을 내려도 확인·자동출력이 멈추지 않음(backgroundThrottling off, 앱 절전 방지). 편집 저장 안 하고 닫으면 "나가기/취소" 창
+- 빌드: `desktop-v*` 태그 push → `.github/workflows/desktop.yml`(windows-latest) → Releases 에 `RODEM-Setup-x.x.x.exe`. 버전은 태그에서
+- `.vercelignore` 로 desktop/.github/tools 는 Vercel 배포에서 제외
+- 로컬 확인 방법: `RODEM_URL=http://localhost:8787/admin/ RODEM_PRINT_DIR=폴더 npm start` (가짜 Redis 테스트 서버와 함께) — 자동출력 1장, 재출력 2장 확인함
