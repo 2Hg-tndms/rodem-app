@@ -6,7 +6,7 @@
 |---|---|---|
 | 0 | 저장소 + Vercel 프로젝트 + Redis | ✅ 완료 (기존 Upstash DB 공유, KV_ 접두사, ADMIN_PASSWORD) |
 | 1 | 서버 API (메뉴·품절·영업·주문·매출·영수증설정, rodem 인증) | ✅ 완료 (실제 DB 연결 확인: 5개 분류 · 25개 메뉴) |
-| 2 | 관리자 화면(웹): 카운터+품절 / 매출 / 편집 | |
+| 2 | 관리자 화면(웹): 카운터+품절 / 매출 / 편집 | ✅ 완료 (https://rodem-app.vercel.app/admin/) |
 | 3 | 키오스크 화면(웹) | |
 | 4 | 관리자 앱 RODEM .exe + 출력 내장 | |
 | 5 | 영수증 디자인 탭 | |
@@ -17,7 +17,7 @@
 
 서버 주소: **https://rodem-app.vercel.app**
 
-다음: **2단계 관리자 화면(웹)** — 카운터(+품절 탭) / 매출 / 편집, 비밀번호 rodem 한 번 입력
+다음: **3단계 키오스크 화면(웹)** — 서버 메뉴·품절 표시, 확인 주기(운영 4초/그 외 5분), 로고 5번 탭 없음
 
 결정 사항 전체: claude.ai 프로젝트 문서 `RODEM-app-plan`
 
@@ -28,3 +28,11 @@
 - `/api/admin` 로그인·메뉴·품절·영수증 설정·사진 업로드 · `/api/photo` 사진 · `/api/sales` 매출(+기존 사이트에서 가져오기)
 - Redis 키는 전부 `app:` 로 시작 (기존 rodem-cafe 키와 분리)
 - 관리자 인증: 헤더 `X-Admin-Password` = Vercel 환경변수 `ADMIN_PASSWORD`
+
+## 관리자 화면 (2단계)
+- `admin/` (index.html, admin.css, admin.js) · 공통 `shared/` (style.css, fonts, rodem.js)
+- 글꼴: Jua·Gowun Dodum 은 한글 2,350자 전체 (메뉴 이름을 새로 넣어도 안 깨짐). 다시 만들기: `python tools/build-fonts.py`
+- 출력: `window.rodemNative.print` 가 있으면 앱 내장 출력(4단계), 없으면 기존 프린트 서버 localhost:4000
+- "자동출력" + "이 컴퓨터에서 출력" 둘 다 ON 인 컴퓨터만 새 주문을 자동 출력 (설정은 기기별 저장)
+- 품절: 빠른 스위치(ICE/HOT 전체, 재료) + 메뉴별. 직접 해제할 때까지 유지
+- 편집: 저장 전까지는 화면에서만 바뀜. 사진은 고르면 256px webp 로 줄여 바로 업로드(저장을 눌러야 메뉴에 반영)
