@@ -231,8 +231,8 @@
 <div style="display:inline-grid;place-items:center;width:min(74vw,260px);aspect-ratio:1;border-radius:var(--radius-round);background:var(--beige);box-shadow:var(--shadow-raised);margin-top:14px;">
 <span style="font-family:var(--font-body);font-weight:600;font-size:clamp(64px,10vw,120px);color:var(--ink);">{{ done.bell }}</span>
 </div>
-<div style="font-family:var(--font-body);font-size:var(--num-price-sm);color:var(--ink);margin-top:24px;">주문번호 {{ done.number }} · {{ done.totalText }}</div>
-<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:10px;">진동벨을 가지고 자리에서 기다려주세요</div>
+<div style="font-family:var(--font-body);font-weight:600;font-size:clamp(24px,2.6vw,34px);color:var(--ink);margin-top:28px;">주문번호 {{ done.number }} · {{ done.totalText }}</div>
+<div style="font-family:var(--font-body);font-size:clamp(19px,2vw,26px);color:var(--mocha);margin-top:12px;">진동벨을 가지고 자리에서 기다려주세요</div>
 <div style="margin-top:36px;display:grid;place-items:center;">
 <x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="새 주문하기" sc-camel-on-click="{{ resetToMenu }}" hint-size="272px,77px"></x-import>
 </div>
@@ -253,6 +253,21 @@
 </div>
 <div style="margin-top:28px;display:grid;place-items:center;">
 <x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="새로고침" sc-camel-on-click="{{ checkOpen }}" dc-props="{{ sRefresh }}" hint-size="160px,56px"></x-import>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showNotice }}" hint-placeholder-val="{{ false }}">
+<div sc-camel-on-click="{{ noticeScrim }}" style="position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:rgba(28,22,30,.45);">
+<div style="width:min(560px,100%);background:var(--surface-2);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:40px 40px 32px;text-align:center;">
+<div style="font-family:var(--font-display);font-size:var(--size-label);letter-spacing:5px;color:var(--mocha);">{{ notice.eyebrow }}</div>
+<div style="font-family:var(--font-display);font-size:clamp(24px,2.6vw,34px);line-height:1.35;color:var(--ink);margin-top:12px;word-break:keep-all;">{{ notice.title }}</div>
+<sc-if value="{{ notice.hasBody }}" hint-placeholder-val="{{ false }}">
+<div style="font-family:var(--font-body);font-size:clamp(17px,1.7vw,21px);line-height:1.55;color:var(--mocha);margin-top:14px;white-space:pre-line;word-break:keep-all;">{{ notice.body }}</div>
+</sc-if>
+<div style="margin-top:30px;display:grid;place-items:center;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="확인" sc-camel-on-click="{{ closeNotice }}" hint-size="272px,77px"></x-import>
 </div>
 </div>
 </div>
@@ -331,7 +346,7 @@ class Component extends DCLogic {
   /* ---------- customer flow ---------- */
   pickCat = (cat) => () => this.setState({ activeCat: cat });
   openDetail = (it) => () => {
-    if (this.RD.itemSoldout(it, this.SO())) { alert(it.name + "은(는) 지금 품절이에요"); return; }
+    if (this.RD.itemSoldout(it, this.SO())) { this.notify(it.name + (/[가-힣]$/.test(it.name) && (it.name.charCodeAt(it.name.length - 1) - 0xAC00) % 28 === 0 ? "는" : "은") + " 지금 품절이에요"); return; }
     const both = it.hot != null && it.ice != null;
     let temp = both ? null : (it.hot != null ? "hot" : (it.ice != null ? "ice" : null));
     if (both && this.tempBlocked("hot")) temp = "ice";
@@ -340,8 +355,8 @@ class Component extends DCLogic {
   };
   backToMenu = () => this.setState({ detail:null });
   detailScrimClick = (e) => { if (e.target === e.currentTarget) this.setState({ detail:null }); };
-  pickHot = () => this.tempBlocked("hot") ? alert("지금은 HOT 음료를 주문할 수 없어요") : this.setState({ detail: Object.assign({}, this.state.detail, { temp:"hot" }) });
-  pickIce = () => this.tempBlocked("ice") ? alert("얼음이 떨어져서 지금은 ICE 음료를 주문할 수 없어요") : this.setState({ detail: Object.assign({}, this.state.detail, { temp:"ice" }) });
+  pickHot = () => this.tempBlocked("hot") ? this.notify("지금은 HOT 음료를 주문할 수 없어요") : this.setState({ detail: Object.assign({}, this.state.detail, { temp:"hot" }) });
+  pickIce = () => this.tempBlocked("ice") ? this.notify("얼음이 떨어져서 지금은 ICE 음료를 주문할 수 없어요") : this.setState({ detail: Object.assign({}, this.state.detail, { temp:"ice" }) });
   toggleShot = () => this.setState({ detail: Object.assign({}, this.state.detail, { shot: !this.state.detail.shot, shots: 1 }) });
   setShots = (v) => this.setState({ detail: Object.assign({}, this.state.detail, { shots: Math.max(1, Math.min(5, v)) }) });
   toggleLight = () => this.setState({ detail: Object.assign({}, this.state.detail, { light: !this.state.detail.light }) });
@@ -350,8 +365,8 @@ class Component extends DCLogic {
     const M = this.M();
     const d = this.state.detail;
     const it = this.itemById(d.id);
-    if (it.hot != null && it.ice != null && !d.temp){ alert("온도를 선택해주세요"); return; }
-    if (this.tempBlocked(d.temp)){ alert("지금은 " + d.temp.toUpperCase() + " 로 주문할 수 없어요"); return; }
+    if (it.hot != null && it.ice != null && !d.temp){ this.notify("온도를 선택해주세요"); return; }
+    if (this.tempBlocked(d.temp)){ this.notify("지금은 " + d.temp.toUpperCase() + " 로 주문할 수 없어요"); return; }
     const shots = (M.shotCats.includes(d.cat) && d.shot) ? (d.shots || 1) : 0;
     const shot = shots > 0;
     const price = this.RD.priceOf(M, it, d.temp, shots);
@@ -364,6 +379,13 @@ class Component extends DCLogic {
     this.setState({ cart, stage:"menu", detail:null });
   };
   stop = (e) => e.stopPropagation();
+  /* 안내 창 (브라우저 기본 alert 대신, 키오스크 디자인 그대로) — 첫 줄은 제목, 나머지는 설명 */
+  notify(msg){
+    const lines = String(msg).split("\n");
+    this.setState({ notice: { eyebrow: "NOTICE", title: lines[0], body: lines.slice(1).join("\n"), hasBody: lines.length > 1 } });
+  }
+  closeNotice = () => this.setState({ notice: null });
+  noticeScrim = (e) => { if (e.target === e.currentTarget) this.setState({ notice: null }); };
   setCartQty = (key) => (v) => {
     let cart = this.state.cart.slice();
     const c = cart.find(x => x.key === key);
@@ -389,7 +411,7 @@ class Component extends DCLogic {
   submitOrder = async () => {
     const max = this.M().bellMax || 10;
     const n = parseInt(this.state.bellNo, 10);
-    if (!this.state.bellNo || isNaN(n) || n < 1 || n > max){ alert("진동벨 번호(1~" + max + ")를 선택해주세요"); return; }
+    if (!this.state.bellNo || isNaN(n) || n < 1 || n > max){ this.notify("진동벨 번호(1~" + max + ")를 선택해주세요"); return; }
     if (this.state.submitting) return;
     this.setState({ submitting:true });
     try {
@@ -403,11 +425,11 @@ class Component extends DCLogic {
       this.setState({ submitting:false });
       if (e.status === 403){ this.setState({ stage:"closed" }); this.poller.refresh(); return; }
       if (e.status === 409){
-        alert("품절된 메뉴가 있어요: " + ((e.data && e.data.soldout) || []).join(", ") + "\n장바구니에서 빼고 메뉴 화면으로 돌아갈게요.");
+        this.notify("품절된 메뉴가 있어요: " + ((e.data && e.data.soldout) || []).join(", ") + "\n장바구니에서 빼고 메뉴 화면으로 돌아갈게요.");
         this.setState({ stage:"menu" }); this.poller.refresh(); return;
       }
       // 서버에 닿지 않으면 주문이 접수되지 않았음을 분명히 알림 (가짜 접수 화면 없음)
-      alert("주문을 보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.\n(송금하셨다면 카운터에 말씀해 주세요)");
+      this.notify("주문을 보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.\n(송금하셨다면 카운터에 말씀해 주세요)");
     }
   };
   finishOrder(order){
@@ -505,7 +527,9 @@ class Component extends DCLogic {
       sBack: { style: { minHeight: 48, padding: "6px 4px" } }, account: R.ACCOUNT, copyLabel: s.copyLabel, copyAccount: this.copyAccount,
       submitLabel: s.submitting ? "접수 중..." : "송금 완료 · 주문 접수", submitOrder: this.submitOrder,
       done: { bell: o.bell || o.name || "-", number: o.number, totalText: R.won(o.total) }, resetToMenu: this.resetToMenu,
-      checkOpen: this.checkOpen
+      checkOpen: this.checkOpen,
+      showNotice: !!s.notice, notice: s.notice || { eyebrow: "", title: "", body: "", hasBody: false },
+      closeNotice: this.closeNotice, noticeScrim: this.noticeScrim
     };
   }
 }
