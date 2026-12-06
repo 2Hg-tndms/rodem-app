@@ -1,0 +1,9 @@
+{
+  "name": "rodem-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RODEM 관리자 앱 + RODEM KIOSK 서버",
+  "dependencies": {
+    "@upstash/redis": "^1.34.0"
+  }
+}

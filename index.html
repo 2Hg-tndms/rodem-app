@@ -1,5 +1,17 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RODEM 서버</title></head>
-<body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f4f4f4">
-<div style="text-align:center"><h1 style="margin:0 0 8px">RODEM 서버</h1><p style="color:#777;margin:0">0단계 연결 확인용 페이지</p></div>
-</body></html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RODEM 서버</title>
+<style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f4f4f4}
+.card{background:#fff;border-radius:20px;padding:32px 40px;box-shadow:0 4px 24px rgba(0,0,0,.08);min-width:320px}
+h1{margin:0 0 4px}p{color:#777;margin:0 0 20px}dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;margin:0}dt{color:#999}dd{margin:0;font-weight:600}</style></head>
+<body><div class="card"><h1>RODEM 서버</h1><p>관리자 앱 · 키오스크 앱이 연결되는 서버예요</p>
+<dl><dt>데이터베이스</dt><dd id="db">확인 중...</dd><dt>영업 상태</dt><dd id="open">-</dd><dt>메뉴</dt><dd id="menu">-</dd><dt>버전</dt><dd id="ver">-</dd></dl></div>
+<script>
+fetch('/api/state').then(r=>r.json()).then(s=>{
+  if(s.error) throw new Error(s.error);
+  document.getElementById('db').textContent='연결됨 ✓';
+  document.getElementById('open').textContent=s.open.isOpen?'영업중':'마감'+(s.open.manual?' (수동)':' (자동)');
+  var n=0; s.menu.categories.forEach(function(c){n+=c.items.length});
+  document.getElementById('menu').textContent=s.menu.categories.length+'개 분류 · '+n+'개 메뉴';
+  document.getElementById('ver').textContent='live '+s.ver.live+' · menu '+s.ver.menu;
+}).catch(e=>{document.getElementById('db').textContent='오류: '+e.message;});
+</script></body></html>
