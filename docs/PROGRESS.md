@@ -7,7 +7,7 @@
 | 0 | 저장소 + Vercel 프로젝트 + Redis | ✅ 완료 (기존 Upstash DB 공유, KV_ 접두사, ADMIN_PASSWORD) |
 | 1 | 서버 API (메뉴·품절·영업·주문·매출·영수증설정, rodem 인증) | ✅ 완료 (실제 DB 연결 확인: 5개 분류 · 25개 메뉴) |
 | 2 | 관리자 화면(웹): 카운터+품절 / 매출 / 편집 | ✅ 완료 (https://rodem-app.vercel.app/admin/) |
-| 3 | 키오스크 화면(웹) | |
+| 3 | 키오스크 화면(웹) | ✅ 완료 (https://rodem-app.vercel.app/kiosk/) |
 | 4 | 관리자 앱 RODEM .exe + 출력 내장 | |
 | 5 | 영수증 디자인 탭 | |
 | 6 | 기존 매출 이전 + 앱 내부 사본 | |
@@ -17,7 +17,7 @@
 
 서버 주소: **https://rodem-app.vercel.app**
 
-다음: **3단계 키오스크 화면(웹)** — 서버 메뉴·품절 표시, 확인 주기(운영 4초/그 외 5분), 로고 5번 탭 없음
+다음: **4단계 관리자 앱 RODEM .exe** — Electron 으로 admin/ 감싸기, 출력 내장(rodemNative.print), bootId, GitHub Actions 빌드
 
 결정 사항 전체: claude.ai 프로젝트 문서 `RODEM-app-plan`
 
@@ -43,3 +43,10 @@
 - 에이드류(ADE) 전부 ICE 전용 — 서버에 이미 저장된 메뉴는 lib/core.js MIGRATIONS 'ade-ice' 로 1회 자동 변경
 - 관리자 화면 영문 굵게: 본문 font-weight 700. 한글 글꼴(Jua·Gowun)은 @font-face 굵기 범위를 400~900 으로 선언해 가짜 굵게를 막음. Open Sans 700 추가
 - 카운터의 주문/품절 버튼을 가운데에 크게
+
+## 키오스크 화면 (3단계)
+- `kiosk/index.html` — 기존 VER 5.0 디자인(dc-runtime + ds-components, `shared/vendor/`) 그대로, 데이터만 서버에서
+- 작업 환경의 `tools/build_kiosk.py`(저장소 밖)로 옛 템플릿에서 생성. 직접 고칠 때는 index.html 의 class Component 부분 수정
+- 품절: 메뉴 카드 흐리게 + "품절" 표시, 품절 온도는 가격 자리에 "품절", 선택 시 안내. 장바구니의 품절 메뉴는 자동으로 빠짐
+- 주문 실패 시 가짜 접수 화면 대신 "주문을 보내지 못했어요" 안내 (기존 데모 대체 동작 제거)
+- 로고 5번 탭 없음. CLOSED 화면 새로고침 = 즉시 서버 확인
