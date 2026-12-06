@@ -66,6 +66,6 @@
 - `window.rodemNative` = { app:'RODEM', version, bootId, print(payload) }. bootId = 부팅 시각(분). print 는 관리자 화면 주소에서만 허용
 - 출력: 기존 server.js 의 주문증/영수증 그대로 이식 (주문증 옵션 세로2배, 합계 오른쪽 작게). 출력은 한 줄로 줄 세워 순서대로. 임시 .prn 은 %TEMP% → `copy /b` → `\\localhost\SEWOO`
 - 창을 내려도 확인·자동출력이 멈추지 않음(backgroundThrottling off, 앱 절전 방지). 편집 저장 안 하고 닫으면 "나가기/취소" 창
-- 빌드: `desktop-v*` 태그 push → `.github/workflows/desktop.yml`(windows-latest) → Releases 에 `RODEM-Setup-x.x.x.exe`. 버전은 태그에서
+- 빌드: main 에서 desktop/ 변경 push → `.github/workflows/desktop.yml`(windows-latest) → Releases(태그 desktop-v버전) 에 `RODEM-Setup-x.x.x.exe`. 새 버전은 desktop/package.json version 올리기 (작업 환경에서 태그 push 는 막혀 있음)
 - `.vercelignore` 로 desktop/.github/tools 는 Vercel 배포에서 제외
 - 로컬 확인 방법: `RODEM_URL=http://localhost:8787/admin/ RODEM_PRINT_DIR=폴더 npm start` (가짜 Redis 테스트 서버와 함께) — 자동출력 1장, 재출력 2장 확인함

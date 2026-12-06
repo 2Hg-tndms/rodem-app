@@ -21,4 +21,4 @@
 
 ## 개발
 - `npm install` → `npm start` (RODEM_URL 로 다른 주소, RODEM_PRINT_DIR 로 프린터 대신 .prn 파일 저장)
-- 출시: `desktop-v1.0.1` 같은 태그를 올리면 GitHub Actions 가 설치 파일을 만들어 Releases 에 올림
+- 출시: `package.json` 의 version 을 올려 main 에 push → GitHub Actions 가 설치 파일을 만들어 Releases(태그 desktop-v버전)에 올림
