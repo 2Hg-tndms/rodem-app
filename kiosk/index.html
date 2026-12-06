@@ -140,6 +140,7 @@
 </div>
 </div>
 </sc-if>
+<sc-if value="{{ detail.hasExtra }}" hint-placeholder-val="{{ true }}">
 <div style="margin-top:clamp(20px,2.6vw,32px);">
 <x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.FieldLabel" hint-size="100%,22px">EXTRA</x-import>
 <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;">
@@ -151,9 +152,12 @@
 </sc-if>
 </div>
 </sc-if>
+<sc-if value="{{ detail.canLight }}" hint-placeholder-val="{{ true }}">
 <x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="연하게" selected="{{ detail.light }}" sc-camel-on-click="{{ toggleLight }}" hint-size="120px,40px"></x-import>
+</sc-if>
 </div>
 </div>
+</sc-if>
 <div style="margin-top:clamp(26px,3vw,44px);">
 <x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="{{ detail.addLabel }}" sc-camel-on-click="{{ addToCart }}" width="100%" hint-size="100%,77px"></x-import>
 </div>
@@ -367,10 +371,10 @@ class Component extends DCLogic {
     const it = this.itemById(d.id);
     if (it.hot != null && it.ice != null && !d.temp){ this.notify("온도를 선택해주세요"); return; }
     if (this.tempBlocked(d.temp)){ this.notify("지금은 " + d.temp.toUpperCase() + " 로 주문할 수 없어요"); return; }
-    const shots = (M.shotCats.includes(d.cat) && d.shot) ? (d.shots || 1) : 0;
+    const shots = (this.RD.canShot(M, it) && d.shot) ? (d.shots || 1) : 0;
     const shot = shots > 0;
     const price = this.RD.priceOf(M, it, d.temp, shots);
-    const light = !!d.light;
+    const light = this.RD.canLight(it) && !!d.light;
     const key = it.id + "-" + (d.temp || "single") + (shot ? "-shot" + shots : "") + (light ? "-light" : "");
     const cart = this.state.cart.slice();
     const ex = cart.find(c => c.key === key);
@@ -461,13 +465,13 @@ class Component extends DCLogic {
     let detail = null;
     if (s.detail){
       const it = R.itemById(s.detail.id);
-      const canShot = R.SHOT_CATS.includes(s.detail.cat);
+      const canShot = RD.canShot(M, Object.assign({ cat: s.detail.cat }, it)), canLight = RD.canLight(it);
       const unit = R.priceOf(it, s.detail.temp || (it.hot != null ? "hot" : it.ice != null ? "ice" : null), (canShot && s.detail.shot) ? (s.detail.shots || 1) : 0);
       detail = {
         name: it.name, en: it.en,
         heroStyle: { position: "absolute", left: "12%", top: "12%", width: "76%", height: "76%", backgroundImage: R.cssUrl(R.photoOf(it.id)), backgroundSize: "contain", backgroundPosition: "center", backgroundRepeat: "no-repeat", filter: "drop-shadow(8px 16px 24px rgba(0,0,0,.16))" },
         hasTemp: !!(it.hot && it.ice), iceExtraText: (it.hot && it.ice && it.ice > it.hot) ? ("+" + R.won(it.ice - it.hot)) : " ", isHot: s.detail.temp === "hot", isIce: s.detail.temp === "ice",
-        canShot, shot: s.detail.shot, shots: s.detail.shots || 1, shotLabel: "샷 추가 +" + R.won(R.SHOT_PRICE), light: !!s.detail.light,
+        canShot, shot: s.detail.shot, shots: s.detail.shots || 1, shotLabel: "샷 추가 +" + R.won(R.SHOT_PRICE), light: !!s.detail.light, canLight, hasExtra: canShot || canLight,
         qty: s.detail.qty, unitText: R.won(unit),
         addLabel: R.won(unit * s.detail.qty) + " 담기"
       };

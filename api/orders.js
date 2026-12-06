@@ -52,9 +52,9 @@ module.exports = C.handler(async (req, res) => {
       if (C.isItemSoldout(it, so) || (temp && so.temps[temp])) { soldout.push(it.name + (temp ? ' ' + temp.toUpperCase() : '')); continue; }
       const base = temp === 'hot' ? it.hot : temp === 'ice' ? it.ice : it.single;
       if (base == null) { soldout.push(it.name); continue; }
-      const shots = menu.shotCats.includes(it.cat) ? Math.max(0, Math.min(5, Number(x.shots) || 0)) : 0;
+      const shots = C.canShot(menu, it, it.cat) ? Math.max(0, Math.min(5, Number(x.shots) || 0)) : 0;
       const qty = Math.max(1, Math.min(99, Number(x.qty) || 1));
-      items.push({ id: it.id, name: it.name, temp, shot: shots > 0, shots, light: !!x.light, price: base + shots * menu.shotPrice, qty });
+      items.push({ id: it.id, name: it.name, temp, shot: shots > 0, shots, light: C.canLight(it) && !!x.light, price: base + shots * menu.shotPrice, qty });
     }
     if (soldout.length) return res.status(409).json({ error: 'soldout', soldout });
 

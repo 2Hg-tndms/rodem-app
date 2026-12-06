@@ -26,6 +26,36 @@
     var d = document.createElement('div'); d.textContent = msg; $toast.appendChild(d);
     setTimeout(function () { d.remove(); }, 2600);
   }
+  /* ---------- 확인·안내 창 (브라우저 기본 창 대신, 화면 디자인 그대로) ---------- */
+  var $dlg = document.createElement('div'); $dlg.id = 'dialog'; document.body.appendChild($dlg);
+  function dialog(msg, buttons) {
+    return new Promise(function (resolve) {
+      var lines = String(msg).split('\n'), title = lines.shift(), body = lines.join('\n').trim();
+      $dlg.innerHTML = '<div class="scrim dlg-scrim"><div class="card dlg">' +
+        '<div class="dlg-eye">' + (buttons.length > 1 ? 'CONFIRM' : 'NOTICE') + '</div>' +
+        '<div class="dlg-title">' + esc(title) + '</div>' + (body ? '<div class="dlg-body">' + esc(body) + '</div>' : '') +
+        '<div class="dlg-btns">' + buttons.map(function (b, i) {
+          return '<button class="btn ' + (b.cls || '') + '" data-dlg="' + i + '">' + esc(b.label) + '</button>';
+        }).join('') + '</div></div></div>';
+      var done = function (v) { document.removeEventListener('keydown', key, true); $dlg.innerHTML = ''; resolve(v); };
+      var key = function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(buttons.length > 1 ? false : true); }
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(true); }
+      };
+      document.addEventListener('keydown', key, true);
+      $dlg.querySelector('.dlg-scrim').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-dlg]');
+        if (b) { e.stopPropagation(); done(buttons[+b.dataset.dlg].value); }
+        else if (e.target.classList.contains('dlg-scrim')) { e.stopPropagation(); done(buttons.length > 1 ? false : true); }
+      });
+      var last = $dlg.querySelectorAll('[data-dlg]'); last[last.length - 1].focus();
+    });
+  }
+  /** 확인 창: 예 → true, 아니오 → false */
+  function ask(msg, okLabel, danger) { return dialog(msg, [{ label: '취소', value: false }, { label: okLabel || '확인', value: true, cls: danger ? 'dangerfill' : 'primary' }]); }
+  /** 안내 창 */
+  function say(msg) { return dialog(msg, [{ label: '확인', value: true, cls: 'primary' }]); }
+
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function menu() { return S.st && S.st.menu; }
 
@@ -53,8 +83,8 @@
     api.login(pw).then(function () { R.setPw(pw); enter(); })
       .catch(function (e) { renderLogin(e.status === 401 ? '비밀번호가 틀렸어요' : '서버에 연결할 수 없어요 (' + e.message + ')'); });
   }
-  function logout() {
-    if (S.dirty && !confirm('편집 중인 내용이 저장되지 않았어요. 그래도 나갈까요?')) return;
+  async function logout() {
+    if (S.dirty && !await ask('편집 중인 내용이 저장되지 않았어요. 그래도 나갈까요?')) return;
     R.clearPw(); if (poller) poller.stop(); poller = null; S.authed = false; S.st = null; renderLogin();
   }
   function enter() {
@@ -88,7 +118,7 @@
   }
   function reprint(o) {
     R.printOrder(o, 'both').then(function () { toast(o.number + '번 출력했어요'); })
-      .catch(function () { alert('출력 실패: 프린터 연결을 확인해 주세요.\n(브라우저에서는 노트북의 start.bat 프린트 서버가 켜져 있어야 해요)'); });
+      .catch(function () { say('출력 실패: 프린터 연결을 확인해 주세요.\n(브라우저에서는 노트북의 start.bat 프린트 서버가 켜져 있어야 해요)'); });
   }
 
   /* =====================================================
@@ -300,7 +330,7 @@
   }
   function editAdd(id, temp) {
     var m = menu(), it = R.allItems(m).find(function (x) { return x.id === id; }), e = S.edit;
-    var shots = e.shot && (m.shotCats || []).indexOf(it.cat) >= 0 ? 1 : 0, light = !!e.light;
+    var shots = e.shot && R.canShot(m, it) ? 1 : 0, light = !!e.light && R.canLight(it);
     var ex = e.order.items.find(function (x) { return x.name === it.name && (x.temp || null) === (temp || null) && R.shotsOf(x) === shots && !!x.light === light; });
     if (ex) ex.qty = (ex.qty || 1) + 1;
     else e.order.items.push({ id: it.id, name: it.name, temp: temp || null, shot: shots > 0, shots: shots, light: light, price: R.priceOf(m, it, temp, shots), qty: 1 });
@@ -308,12 +338,12 @@
   }
   function saveEdit() {
     var e = S.edit, items = e.order.items;
-    if (!items.length) { alert('메뉴가 최소 1개는 있어야 해요. 주문을 없애려면 삭제 버튼을 사용하세요.'); return; }
+    if (!items.length) { say('메뉴가 최소 1개는 있어야 해요. 주문을 없애려면 삭제 버튼을 사용하세요.'); return; }
     var total = items.reduce(function (s, it) { return s + (it.price || 0) * (it.qty || 1); }, 0);
     e.saving = true; renderModal();
     var p = e.ctx === 'sales' ? api.updateSale(e.date, e.order.id, items, total) : api.updateOrder(e.order.id, { items: items, total: total });
     p.then(function () { S.edit = null; renderModal(); poller.refresh(); if (e.ctx === 'sales') loadSales(); toast('저장했어요'); })
-      .catch(function (err) { e.saving = false; renderModal(); alert('저장 실패: ' + err.message); });
+      .catch(function (err) { e.saving = false; renderModal(); say('저장 실패: ' + err.message); });
   }
 
   /* ---------- 편집 (메뉴·가격·사진) ---------- */
@@ -336,9 +366,6 @@
       field('입금 은행', '<input class="in" data-ed="account.bank" value="' + esc(d.account.bank) + '">') +
       field('계좌번호', '<input class="in" data-ed="account.number" value="' + esc(d.account.number) + '">') +
       field('예금주', '<input class="in" data-ed="account.holder" value="' + esc(d.account.holder) + '">') +
-      field('샷 추가 가능한 분류', '<div class="chips">' + d.categories.map(function (c) {
-        return '<button class="chip ' + (d.shotCats.indexOf(c.cat) >= 0 ? 'on' : '') + '" data-act="edShotCat" data-v="' + esc(c.cat) + '">' + esc(c.cat) + '</button>';
-      }).join('') + '</div>') +
       field('품절 재료 (빠른 스위치)', '<div class="chips">' + (d.ingredients || []).map(function (i) {
         return '<span class="chip">' + esc(i) + '<button data-act="edIngDel" data-v="' + esc(i) + '" title="삭제">✕</button></span>';
       }).join('') + '<input class="in" id="newIng" placeholder="예: 얼음컵" style="width:120px"><button class="btn sm" data-act="edIngAdd">추가</button></div>') +
@@ -365,7 +392,10 @@
       '<div class="ed-line"><select class="in" data-mode="' + k + '">' +
       [['both', 'HOT + ICE'], ['hot', 'HOT만'], ['ice', 'ICE만'], ['single', '단일 가격']].map(function (o) { return '<option value="' + o[0] + '"' + (mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       (mode === 'single' ? price('single', '가격') : (mode !== 'ice' ? price('hot', 'HOT') : '') + (mode !== 'hot' ? price('ice', 'ICE') : '')) + '</div>' +
-      '<div class="ed-line"><span class="lbl">재료</span>' + (d.ingredients || []).map(function (g) {
+      '<div class="ed-line"><span class="lbl">옵션</span>' +
+      '<button class="chip check ' + (it.shotOk ? 'on' : '') + '" data-act="edOpt" data-k="' + k + '" data-v="shotOk">' + (it.shotOk ? '✓ ' : '') + '샷 추가</button>' +
+      '<button class="chip check ' + (it.lightOk ? 'on' : '') + '" data-act="edOpt" data-k="' + k + '" data-v="lightOk">' + (it.lightOk ? '✓ ' : '') + '연하게</button>' +
+      '<span class="lbl" style="margin-left:14px">재료</span>' + (d.ingredients || []).map(function (g) {
         return '<button class="chip ' + ((it.ing || []).indexOf(g) >= 0 ? 'on' : '') + '" data-act="edIng" data-k="' + k + '" data-v="' + esc(g) + '">' + esc(g) + '</button>';
       }).join('') + '<span class="spacer"></span><select class="in" data-movecat="' + k + '">' + d.categories.map(function (c, j) {
         return '<option value="' + j + '"' + (j === ci ? ' selected' : '') + '>' + esc(c.cat) + '</option>';
@@ -387,13 +417,13 @@
     return null;
   }
   function saveDraft() {
-    var err = validateDraft(S.draft); if (err) { alert(err); return; }
+    var err = validateDraft(S.draft); if (err) { say(err); return; }
     S.saving = true; rerenderEditor();
     api.saveMenu(S.draft).then(function () {
       S.saving = false; S.dirty = false; toast('저장했어요 · 키오스크에 곧 반영돼요');
       return poller.refresh();
     }).then(function () { startDraft(); rerenderEditor(); })
-      .catch(function (e) { S.saving = false; rerenderEditor(); alert('저장 실패: ' + e.message); });
+      .catch(function (e) { S.saving = false; rerenderEditor(); say('저장 실패: ' + e.message); });
   }
   function pickPhoto(k) {
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
@@ -406,7 +436,7 @@
         var data = c.toDataURL('image/webp', 0.82); if (data.indexOf('data:image/webp') !== 0) data = c.toDataURL('image/png');
         var it = itemAt(k); toast('사진 올리는 중…');
         api.uploadPhoto(it.id, data).then(function (r) { it.photo = r.url; markDirty(); rerenderEditor(); toast('사진을 바꿨어요 · 저장을 눌러야 반영돼요'); })
-          .catch(function (e) { alert('사진 저장 실패: ' + e.message); });
+          .catch(function (e) { say('사진 저장 실패: ' + e.message); });
         URL.revokeObjectURL(img.src);
       };
       img.src = URL.createObjectURL(f);
@@ -418,7 +448,7 @@
    * 이벤트
    * ===================================================== */
   function num(v) { v = String(v).replace(/[^0-9]/g, ''); return v === '' ? null : Number(v); }
-  document.addEventListener('click', function (ev) {
+  document.addEventListener('click', async function (ev) {
     var t = ev.target.closest('[data-act]'); if (!t) return;
     var a = t.dataset.act, v = t.dataset.v, d = S.draft;
     if (a === 'scrim') { if (ev.target === t) { S.edit = null; renderModal(); } return; }
@@ -426,7 +456,7 @@
       case 'login': return doLogin();
       case 'logout': return logout();
       case 'tab':
-        if (S.tab === 'edit' && v !== 'edit' && S.dirty && !confirm('편집 내용이 저장되지 않았어요. 다른 탭으로 갈까요? (편집 내용은 그대로 남아 있어요)')) return;
+        if (S.tab === 'edit' && v !== 'edit' && S.dirty && !await ask('편집 내용이 저장되지 않았어요. 다른 탭으로 갈까요? (편집 내용은 그대로 남아 있어요)')) return;
         S.tab = v; if (v === 'sales' && !S.sales) loadSales(); if (v === 'edit' && !S.dirty) S.draft = null;
         document.getElementById('main').innerHTML = ''; render(); window.scrollTo(0, 0); return;
       case 'sub': S.sub = v; renderTop(); renderMain(); return;
@@ -435,25 +465,25 @@
       case 'printHere': S.printHere = !S.printHere; LS.set('printHere', S.printHere); renderTop(); return;
       case 'toggleOpen': {
         var o = S.st.open, will = !o.isOpen;
-        if (!confirm((will ? '지금 바로 오픈할까요?' : '지금 바로 마감할까요?') + '\n(' + R.timeStr(o.until) + '까지 유지되고 이후 자동 운영으로 돌아가요)')) return;
-        api.setOpen(will).then(function () { poller.refresh(); }).catch(function (e) { alert('실패: ' + e.message); }); return;
+        if (!await ask((will ? '지금 바로 오픈할까요?' : '지금 바로 마감할까요?') + '\n(' + R.timeStr(o.until) + '까지 유지되고 이후 자동 운영으로 돌아가요)')) return;
+        api.setOpen(will).then(function () { poller.refresh(); }).catch(function (e) { say('실패: ' + e.message); }); return;
       }
       case 'clearOverride':
-        if (!confirm('수동 설정을 풀고 운영시간대로 자동 운영할까요?')) return;
+        if (!await ask('수동 설정을 풀고 운영시간대로 자동 운영할까요?')) return;
         api.clearOverride().then(function () { poller.refresh(); }); return;
       case 'resetNumber':
-        if (!confirm('주문번호를 1번부터 다시 시작할까요? (진행 중인 주문은 그대로예요)')) return;
-        api.resetNumber().then(function () { toast('다음 주문부터 1번이에요'); }).catch(function (e) { alert('실패: ' + e.message); }); return;
+        if (!await ask('주문번호를 1번부터 다시 시작할까요? (진행 중인 주문은 그대로예요)')) return;
+        api.resetNumber().then(function () { toast('다음 주문부터 1번이에요'); }).catch(function (e) { say('실패: ' + e.message); }); return;
       case 'reprint': return reprint(findOrder(t.dataset.id));
       case 'editOrder': return openEdit('counter', findOrder(t.dataset.id));
       case 'toggleStatus': {
         var od = findOrder(t.dataset.id);
         api.updateOrder(od.id, { status: od.status === 'pending' ? 'done' : 'pending' }).then(function () { poller.refresh(); if (S.sales) loadSales(); })
-          .catch(function (e) { alert('실패: ' + e.message); }); return;
+          .catch(function (e) { say('실패: ' + e.message); }); return;
       }
       case 'deleteOrder': {
         var dl = findOrder(t.dataset.id);
-        if (!confirm(dl.number + '번 주문을 목록에서 지울까요?' + (dl.status === 'done' ? '\n(완료된 주문이라 매출 기록에는 그대로 남아요)' : ''))) return;
+        if (!await ask(dl.number + '번 주문을 목록에서 지울까요?' + (dl.status === 'done' ? '\n완료된 주문이라 매출 기록에는 그대로 남아요' : ''), '삭제', true)) return;
         api.deleteOrder(dl.id).then(function () { poller.refresh(); }); return;
       }
       case 'soToggle': {
@@ -464,7 +494,7 @@
         var s2 = clone(S.st.soldout), id = t.dataset.id;
         if (s2.items[id]) delete s2.items[id]; else s2.items[id] = true; return saveSoldout(s2);
       }
-      case 'soClear': if (confirm('모든 품절을 해제할까요?')) saveSoldout({ items: {}, temps: {}, ingredients: {} }); return;
+      case 'soClear': if (await ask('모든 품절을 해제할까요?')) saveSoldout({ items: {}, temps: {}, ingredients: {} }); return;
       // 매출
       case 'salesView': S.salesView = v; S.openKey = null; renderMain(); return;
       case 'reloadSales': S.sales = null; renderMain(); loadSales(); return;
@@ -481,7 +511,7 @@
       }
       case 'deleteSale': {
         var rc = (S.sales.salesByDate[t.dataset.date] || []).find(function (r) { return r.id === t.dataset.id; });
-        if (!confirm(rc.number + '번 주문을 매출에서 삭제할까요? 되돌릴 수 없어요.')) return;
+        if (!await ask(rc.number + '번 주문을 매출에서 삭제할까요?\n되돌릴 수 없어요', '삭제', true)) return;
         api.deleteSale(t.dataset.date, rc.id).then(loadSales); return;
       }
       // 주문 수정 창
@@ -493,14 +523,14 @@
       case 'eSave': return saveEdit();
       // 편집
       case 'edSave': return saveDraft();
-      case 'edRevert': if (!S.dirty || confirm('저장하지 않은 변경을 모두 되돌릴까요?')) { startDraft(); rerenderEditor(); } return;
-      case 'edShotCat': { var i1 = d.shotCats.indexOf(v); if (i1 >= 0) d.shotCats.splice(i1, 1); else d.shotCats.push(v); markDirty(); return rerenderEditor(); }
+      case 'edRevert': if (!S.dirty || await ask('저장하지 않은 변경을 모두 되돌릴까요?')) { startDraft(); rerenderEditor(); } return;
+      case 'edOpt': { var oi = itemAt(t.dataset.k); oi[v] = !oi[v]; markDirty(); return rerenderEditor(); }
       case 'edIngAdd': {
         var nv = (document.getElementById('newIng').value || '').trim(); if (!nv) return;
         d.ingredients = d.ingredients || []; if (d.ingredients.indexOf(nv) < 0) d.ingredients.push(nv); markDirty(); return rerenderEditor();
       }
       case 'edIngDel':
-        if (!confirm('"' + v + '" 재료를 목록에서 뺄까요? (메뉴 연결도 함께 풀려요)')) return;
+        if (!await ask('"' + v + '" 재료를 목록에서 뺄까요? (메뉴 연결도 함께 풀려요)')) return;
         d.ingredients = d.ingredients.filter(function (x) { return x !== v; });
         d.categories.forEach(function (c) { c.items.forEach(function (it) { it.ing = (it.ing || []).filter(function (x) { return x !== v; }); }); });
         markDirty(); return rerenderEditor();
@@ -508,13 +538,13 @@
       case 'edCatMove': { var ci = +t.dataset.ci, to = ci + Number(t.dataset.d); if (to < 0 || to >= d.categories.length) return; d.categories.splice(to, 0, d.categories.splice(ci, 1)[0]); markDirty(); return rerenderEditor(); }
       case 'edCatDel': {
         var cc = d.categories[+t.dataset.ci];
-        if (d.categories.length === 1) { alert('분류는 최소 1개 있어야 해요'); return; }
-        if (!confirm('"' + cc.cat + '" 분류' + (cc.items.length ? '와 메뉴 ' + cc.items.length + '개를' : '를') + ' 삭제할까요?')) return;
+        if (d.categories.length === 1) { say('분류는 최소 1개 있어야 해요'); return; }
+        if (!await ask('"' + cc.cat + '" 분류' + (cc.items.length ? '와 메뉴 ' + cc.items.length + '개를' : '를') + ' 삭제할까요?')) return;
         d.categories.splice(+t.dataset.ci, 1); markDirty(); return rerenderEditor();
       }
       case 'edAddCat': d.categories.push({ cat: '새 분류', items: [] }); markDirty(); return rerenderEditor();
       case 'edAddItem':
-        d.categories[+t.dataset.ci].items.push({ id: 'm' + Date.now().toString(36), name: '새 메뉴', en: '', single: 2000, photo: '', ing: [] });
+        d.categories[+t.dataset.ci].items.push({ id: 'm' + Date.now().toString(36), name: '새 메뉴', en: '', single: 2000, photo: '', ing: [], shotOk: false, lightOk: false });
         markDirty(); return rerenderEditor();
       case 'edItemMove': {
         var p = t.dataset.k.split(':'), arr = d.categories[+p[0]].items, ii = +p[1], tt = ii + Number(t.dataset.d);
@@ -522,7 +552,7 @@
       }
       case 'edItemDel': {
         var pp = t.dataset.k.split(':'), del = itemAt(t.dataset.k);
-        if (!confirm('"' + del.name + '" 메뉴를 삭제할까요? (저장해야 반영돼요)')) return;
+        if (!await ask('"' + del.name + '" 메뉴를 삭제할까요?\n저장을 눌러야 반영돼요', '삭제', true)) return;
         d.categories[+pp[0]].items.splice(+pp[1], 1); markDirty(); return rerenderEditor();
       }
       case 'edPhoto': return pickPhoto(t.dataset.k);

@@ -46,6 +46,9 @@
     temps(it).forEach(function (t) { if ((so.temps || {})[t]) r.push(t.toUpperCase() + ' 불가'); });
     return r;
   }
+  /** 메뉴별 옵션 허용 (편집 탭의 체크) — 값이 없으면 예전 규칙(샷: 분류 / 연하게: 항상) */
+  function canShot(menu, it) { return it.shotOk != null ? !!it.shotOk : ((menu && menu.shotCats) || []).indexOf(it.cat) >= 0; }
+  function canLight(it) { return it.lightOk != null ? !!it.lightOk : true; }
   function priceOf(menu, it, temp, shots) {
     var base = temp === 'hot' ? it.hot : temp === 'ice' ? it.ice : it.single;
     return (base || 0) + (Number(shots) || 0) * (menu.shotPrice || 0);
@@ -171,7 +174,7 @@
   window.RODEM = {
     SERVER: SERVER, fmt: fmt, won: won, timeStr: timeStr, fmtDate: fmtDate, esc: esc, asset: asset,
     shotsOf: shotsOf, optLabel: optLabel, labelOf: labelOf, lineText: lineText,
-    allItems: allItems, temps: temps, itemSoldout: itemSoldout, soldoutReason: soldoutReason, priceOf: priceOf,
+    allItems: allItems, temps: temps, canShot: canShot, canLight: canLight, itemSoldout: itemSoldout, soldoutReason: soldoutReason, priceOf: priceOf,
     api: api, getPw: getPw, setPw: setPw, clearPw: clearPw, inSchedule: inSchedule, createPoller: createPoller, printOrder: printOrder
   };
 })();
