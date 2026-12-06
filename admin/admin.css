@@ -169,3 +169,16 @@ table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-c
 .dlg-btns .btn { min-width: 140px; height: 56px; font-size: 20px; }
 .btn.dangerfill { background: #B3261E; color: #fff; }
 .chip.check { cursor: pointer; }
+
+/* ---------- 작은 글씨 또렷하게 ---------- */
+.sub .meta, .net, .so-item .s, .ed-line .lbl, .field, .kpi .l, .login p, .login .hint, .ed-bar .state,
+.order .time, .order .flag, .orec .info, .cost span, .chip, .dlg-body, .empty, p {
+  font-family: var(--font-small); font-weight: 600; }
+.sub .meta { font-size: 15px; color: var(--text-small); }
+.net { font-size: 14px; color: var(--text-small); }
+.so-item .s { font-size: 14px; margin-top: 6px; }
+.ed-line .lbl, .field { font-size: 14px; color: var(--text-small); }
+.kpi .l { font-size: 14px; color: var(--text-small); }
+.order .time { font-size: 16px; color: var(--text-small); }
+.order .flag { font-size: 15px; }
+.chip { font-size: 15px; }
