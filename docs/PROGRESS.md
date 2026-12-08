@@ -11,13 +11,13 @@
 | 4 | 관리자 앱 RODEM .exe + 출력 내장 | ✅ 빌드 완료 — 사용자 실제 출력 확인 대기 |
 | 5 | 영수증 디자인 탭 | ✅ 관리자 앱 v1.2.0 (실제 종이 확인 대기) |
 | 6 | 기존 매출 이전 + 앱 내부 사본 | ✅ 관리자 앱 v1.3.0 |
-| 7 | 키오스크 앱 RODEM KIOSK .apk | |
+| 7 | 키오스크 앱 RODEM KIOSK .apk | ✅ 빌드됨 — 서명 키 Secret 등록 후 첫 출시 |
 | 8 | 자동 업데이트, 매뉴얼 | |
 | 9 | 엑셀 내보내기 | |
 
 서버 주소: **https://rodem-app.vercel.app**
 
-다음: 실제 프린터로 출력 확인(프린터 버튼 → 테스트 출력, 영수증 탭 → 이 종이 테스트 출력) 후 **7단계 키오스크 앱 .apk** (+ 현금·쿠폰 안내 모달)
+다음: 실제 프린터로 출력 확인(프린터 버튼 → 테스트 출력, 영수증 탭 → 이 종이 테스트 출력) 후 **8단계 자동 업데이트, 설치·운영 매뉴얼**
 
 결정 사항 전체: claude.ai 프로젝트 문서 `RODEM-app-plan`
 
@@ -92,3 +92,12 @@
 - 되살리기 `POST /api/sales {action:'restore', salesByDate, costs}`: 백업 파일에서 없는 기록만 추가(검증: 날짜 형식, id·items·total)
 - 앱 내부 사본(v1.3.0 `rodemNative.backup` save/info/openFolder): userData/backup/sales-YYYY-MM-DD_HHmmss.json + latest.json, 최근 30개. 로그인 8초 뒤(1시간 넘었으면), 2시간마다, 매출 화면을 받을 때(10분 간격) 자동 저장
 - 어디서나: 백업 파일 내려받기(JSON), 백업 파일로 되살리기(파일 고르기)
+
+## 7단계 키오스크 앱 RODEM KIOSK (2026-12-09)
+- 키오스크 화면: 현금·쿠폰을 켤 때마다 "현금 결제 및 쿠폰 사용시 / 카운터에 꼭 말씀해주세요" 디자인 모달 (끌 때는 안 뜸). 모달 제목은 white-space:pre-line
+- `kiosk-app/`: Capacitor 8 (Capacitor 9 는 Node 24 필요해서 8). server.url = https://rodem-app.vercel.app/kiosk/ → 화면 수정은 재설치 없이 반영. errorPath = offline.html(10초마다 재시도)
+- MainActivity: 화면 꺼짐 방지(FLAG_KEEP_SCREEN_ON), 시스템 바 숨김(밀면 잠깐 표시), 켤 때 한 번 앱 고정(startLockTask, 이미 고정이면 안 물음), 뒤로 버튼 무시, WebView 글자 크기 100% 고정
+- 아이콘(R + KIOSK, 갈색)·시작 화면(크림 배경 + 로고), 버전 = kiosk-app/package.json (1.2.3 → versionCode 10203)
+- 서명: 저장소에 키 없음. GitHub Secret `KIOSK_KEYSTORE_B64`, `KIOSK_KEY_PASSWORD` → 있으면 그 키로 서명하고 Releases(kiosk-v버전, make_latest false)에 올림. 없으면 디버그 키로 빌드만(아티팩트)
+- 워크플로 .github/workflows/kiosk.yml (ubuntu, JDK 21): npm ci → cap sync → assembleRelease → apksigner·aapt2 로 서명/패키지/버전 확인. 빌드 실패 시 오류를 ::error 알림으로 남김 (공개 API annotations 로 읽을 수 있음)
+- 작업 환경에서는 Android SDK·Gradle 다운로드가 막혀 로컬 빌드 불가 → CI 로만 빌드
