@@ -21,3 +21,5 @@
 - Capacitor 8 (`kiosk-app/`), 네이티브 동작은 `android/app/src/main/java/cafe/rodem/kiosk/MainActivity.java`
 - 출시: `package.json` 의 version 을 올려 main 에 push → GitHub Actions 가 APK 를 만들어 Releases(태그 kiosk-v버전)에 올림
 - 서명 키는 **저장소에 넣지 않아요**. GitHub 저장소 Settings → Secrets and variables → Actions 의 `KIOSK_KEYSTORE_B64`(키 파일 base64), `KIOSK_KEY_PASSWORD` 로 서명해요. 같은 키로 서명해야 새 버전을 덮어 설치할 수 있으니 키 파일은 따로 잘 보관하세요. Secret 이 없으면 디버그 키로 만들고 Releases 에는 올리지 않아요.
+
+_첫 출시: 2026-12-09 (서명 키 Secret 등록 후)_
