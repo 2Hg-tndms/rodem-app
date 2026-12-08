@@ -10,14 +10,14 @@
 | 3 | 키오스크 화면(웹) | ✅ 완료 (https://rodem-app.vercel.app/kiosk/) |
 | 4 | 관리자 앱 RODEM .exe + 출력 내장 | ✅ 빌드 완료 — 사용자 실제 출력 확인 대기 |
 | 5 | 영수증 디자인 탭 | ✅ 관리자 앱 v1.2.0 (실제 종이 확인 대기) |
-| 6 | 기존 매출 이전 + 앱 내부 사본 | |
+| 6 | 기존 매출 이전 + 앱 내부 사본 | ✅ 관리자 앱 v1.3.0 |
 | 7 | 키오스크 앱 RODEM KIOSK .apk | |
 | 8 | 자동 업데이트, 매뉴얼 | |
 | 9 | 엑셀 내보내기 | |
 
 서버 주소: **https://rodem-app.vercel.app**
 
-다음: 실제 프린터로 출력 확인(프린터 버튼 → 테스트 출력, 영수증 탭 → 이 종이 테스트 출력) 후 **6단계 기존 매출 이전 + 앱 내부 사본**
+다음: 실제 프린터로 출력 확인(프린터 버튼 → 테스트 출력, 영수증 탭 → 이 종이 테스트 출력) 후 **7단계 키오스크 앱 .apk** (+ 현금·쿠폰 안내 모달)
 
 결정 사항 전체: claude.ai 프로젝트 문서 `RODEM-app-plan`
 
@@ -85,3 +85,10 @@
 - 설정(app:receipt, 8KB 이하): paperCols(48=80mm/32=58mm), lineLen, autoMode, reprintMode, ticket{title,titleSize,bellLabel,bellSize,showOrderNo,showTime,itemSize,optSize,showNotes,showTotal,totalSize,totalAlign,footer,feed}, receipt{name,nameSize,sub,subSize,bellSize,showOrderNo,showTime,itemSize,priceStyle(below|right),totalSize,showNotes,footer,feed}. 크기 = 1x/h2/w2/2x/3x
 - 관리자 "영수증" 탭: 출력 방식(자동출력·재출력 종이, 종이 폭, 구분선), 주문증/영수증 설정, 실시간 미리보기(예시 주문/최근 주문, 프린터처럼 줄바꿈·한글 2칸), 이 종이 테스트 출력(앱 v1.2+), 저장/되돌리기/기본값. 다른 컴퓨터가 저장하면 고치는 중이 아닐 때 자동 갱신
 - Windows 자동 테스트에 ops 출력(바꾼 설정) 바이트 비교 추가
+
+## 6단계 기존 매출 이전 + 앱 내부 사본 (2026-12-09, 관리자 앱 v1.3.0)
+- 매출 탭 → "가져오기·백업"
+- 가져오기 `POST /api/sales {action:'import'}`: 기존 사이트 GET /api/sales(인증 없음)를 서버가 읽어 복사. **없는 id 만 추가**(이 앱에서 고친 기록은 그대로), 이 앱에서 지운 가져온 기록은 `app:sales:import-skip` 에 남겨 다시 안 가져옴. 원가는 이 앱에 원가가 없을 때만. 기존 기록 형식 = 새 형식(items: id,name,temp,shot,shots,light,price,qty)이라 변환 없음. 테스트용 OLD_SALES_URL 환경변수
+- 되살리기 `POST /api/sales {action:'restore', salesByDate, costs}`: 백업 파일에서 없는 기록만 추가(검증: 날짜 형식, id·items·total)
+- 앱 내부 사본(v1.3.0 `rodemNative.backup` save/info/openFolder): userData/backup/sales-YYYY-MM-DD_HHmmss.json + latest.json, 최근 30개. 로그인 8초 뒤(1시간 넘었으면), 2시간마다, 매출 화면을 받을 때(10분 간격) 자동 저장
+- 어디서나: 백업 파일 내려받기(JSON), 백업 파일로 되살리기(파일 고르기)

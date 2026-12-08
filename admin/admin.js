@@ -189,6 +189,7 @@
     $app.innerHTML = '<div class="empty">불러오는 중…</div>';
     poller.start();
     checkPrinter(true);
+    setTimeout(autoBackup, 8000);
   }
 
   /* =====================================================
@@ -316,9 +317,112 @@
   }
 
   /* ---------- 매출 ---------- */
+  /* ---------- 매출: 기존 매출 가져오기 · 백업 (6단계) ---------- */
+  var NB = window.rodemNative && window.rodemNative.backup;
+  var BK = { info: null, busy: '', lastAuto: 0 };
+  function fmtTime(ts) {
+    if (!ts) return '-';
+    var d = new Date(ts + 9 * 3600000);
+    return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+  }
+  function salesCount(d) { return Object.values((d && d.salesByDate) || {}).reduce(function (s, l) { return s + l.length; }, 0); }
+  function viewSalesData() {
+    var h = '<div class="data-grid">';
+    h += '<div class="card data-card"><h2 class="sec">기존 사이트 매출 가져오기</h2>' +
+      '<p>예전 로뎀카페 사이트(rodem-cafe)의 매출 기록과 원가를 이 앱으로 복사해요. 예전 사이트의 기록은 그대로 남아요.</p>' +
+      '<ul class="data-notes"><li>이미 가져온 기록은 건너뛰어서 <b>여러 번 눌러도 두 번 들어가지 않아요</b>.</li>' +
+      '<li>예전 사이트로 영업한 날이 있으면 다시 눌러서 새 기록만 더 가져오면 돼요.</li>' +
+      '<li>이 앱에서 고치거나 지운 기록은 다시 가져와도 바뀌지 않아요.</li>' +
+      '<li>원가는 이 앱에 아직 원가가 없을 때만 가져와요.</li></ul>' +
+      '<button class="btn primary" data-act="importSales"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy === 'import' ? '가져오는 중…' : '기존 매출 가져오기') + '</button></div>';
+    h += '<div class="card data-card"><h2 class="sec">백업 (앱 내부 사본)</h2>';
+    if (NB) {
+      var i = BK.info, last = i && i.last;
+      h += '<p>매출 전체를 <b>이 컴퓨터</b>에도 파일로 저장해 둬요. 앱을 켤 때, 2시간마다, 매출 화면을 열 때 자동으로 저장하고 최근 ' + ((i && i.keep) || 30) + '개를 보관해요.</p>' +
+        '<div class="prn-info"><div><span>마지막 저장</span><b>' + (last ? fmtTime(last.savedAt) + (last.records != null ? ' · ' + last.records + '건' : '') : (i ? '아직 없음' : '확인 중…')) + '</b></div>' +
+        '<div><span>보관 중</span><b>' + (i ? i.count + '개' : '-') + '</b></div></div>' +
+        '<div class="data-btns"><button class="btn" data-act="backupNow"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy === 'backup' ? '저장 중…' : '지금 백업') + '</button>' +
+        '<button class="btn" data-act="backupOpen">백업 폴더 열기</button></div>';
+    } else {
+      h += '<p>' + (window.rodemNative ? '자동 백업은 관리자 앱을 v1.3.0 이상으로 업데이트하면 돼요.' : '자동 백업은 관리자 앱(RODEM)에서 돼요.') + ' 아래 버튼으로 파일을 직접 받아 둘 수도 있어요.</p>';
+    }
+    h += '<h2 class="sec" style="margin-top:22px">파일로 받기 · 되살리기</h2>' +
+      '<p>백업 파일은 다른 곳(USB, 구글 드라이브 등)에 보관해 두면 더 안전해요. 되살리기는 서버에 <b>없는 기록만</b> 다시 넣어요(있는 기록은 그대로).</p>' +
+      '<div class="data-btns"><button class="btn" data-act="backupDownload"' + (BK.busy ? ' disabled' : '') + '>백업 파일 내려받기</button>' +
+      '<button class="btn" data-act="restorePick"' + (BK.busy ? ' disabled' : '') + '>' + (BK.busy === 'restore' ? '되살리는 중…' : '백업 파일로 되살리기') + '</button></div></div>';
+    return h + '</div>';
+  }
+  function rerenderSalesData() { if (S.tab === 'sales' && S.salesView === 'data') renderMain(); }
+  function refreshBackupInfo() {
+    if (!NB) return Promise.resolve();
+    return NB.info().then(function (i) { BK.info = i; }, function () {}).then(rerenderSalesData);
+  }
+  /** 매출 전체를 이 컴퓨터에 저장 (data 가 있으면 다시 받지 않음) */
+  function backupNow(data, quiet) {
+    if (!NB) return Promise.resolve();
+    var p = data ? Promise.resolve(data) : api.getSales();
+    return p.then(function (d) { return NB.save(d); })
+      .then(function (r) { BK.lastAuto = Date.now(); if (!quiet) toast('백업했어요 · ' + r.records + '건'); return refreshBackupInfo(); },
+        function (e) { if (!quiet) say('백업하지 못했어요\n' + cleanErr(e)); });
+  }
+  function autoBackup() {
+    if (!NB || !S.authed) return;
+    NB.info().then(function (i) {
+      BK.info = i;
+      var last = i.last ? i.last.savedAt : 0;
+      if (Date.now() - last > 60 * 60 * 1000) return backupNow(null, true);   // 1시간 넘었으면 저장
+    }, function () {});
+  }
+  if (NB) setInterval(autoBackup, 2 * 60 * 60 * 1000);
+  function downloadBackup() {
+    BK.busy = 'download'; rerenderSalesData();
+    api.getSales().then(function (d) {
+      var out = { app: 'RODEM', kind: 'sales-backup', v: 1, savedAt: Date.now(), dates: d.dates, salesByDate: d.salesByDate, costs: d.costs || {} };
+      var a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+      var k = new Date(Date.now() + 9 * 3600000).toISOString();
+      a.href = url; a.download = 'RODEM-매출백업-' + k.slice(0, 10) + '_' + k.slice(11, 13) + k.slice(14, 16) + '.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      toast('백업 파일을 내려받았어요 · ' + salesCount(d) + '건');
+    }).catch(function (e) { say('내려받지 못했어요\n' + e.message); })
+      .then(function () { BK.busy = ''; rerenderSalesData(); });
+  }
+  function pickRestore() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = async function () {
+        var j; try { j = JSON.parse(rd.result); } catch (e) { return say('백업 파일을 읽지 못했어요\nRODEM 백업 파일(.json)이 맞는지 확인해 주세요'); }
+        if (!j || !j.salesByDate || typeof j.salesByDate !== 'object') return say('RODEM 매출 백업 파일이 아니에요');
+        var n = salesCount(j), dates = Object.keys(j.salesByDate).length;
+        if (!await ask('이 백업으로 되살릴까요?\n' + (j.savedAt ? fmtTime(j.savedAt) + ' 저장 · ' : '') + dates + '일 · ' + n + '건\n서버에 없는 기록만 넣고, 있는 기록은 그대로 둬요')) return;
+        BK.busy = 'restore'; rerenderSalesData();
+        api.restoreSales(j.salesByDate, j.costs).then(function (r) {
+          say('되살리기 끝\n새로 넣은 기록 ' + r.added + '건 · 이미 있던 기록 ' + r.kept + '건' + (r.bad ? ' · 읽을 수 없는 기록 ' + r.bad + '건' : '') + (r.costsRestored ? '\n원가도 되살렸어요' : ''));
+          loadSales();
+        }).catch(function (e) { say('되살리지 못했어요\n' + e.message); })
+          .then(function () { BK.busy = ''; rerenderSalesData(); });
+      };
+      rd.readAsText(f);
+    };
+    inp.click();
+  }
+  async function importOld() {
+    if (!await ask('기존 사이트의 매출을 가져올까요?\n이미 가져온 기록은 건너뛰고 새 기록만 추가해요')) return;
+    BK.busy = 'import'; rerenderSalesData();
+    api.importSales().then(function (r) {
+      say('가져오기 끝\n새로 가져온 기록 ' + r.added + '건' + (r.kept ? ' · 이미 있던 기록 ' + r.kept + '건' : '') +
+        (r.skipped ? ' · 이 앱에서 지운 기록 ' + r.skipped + '건은 건너뜀' : '') + (r.costsCopied ? '\n원가도 가져왔어요' : ''));
+      return loadSales();
+    }).catch(function (e) { say('가져오지 못했어요\n' + e.message); })
+      .then(function () { BK.busy = ''; rerenderSalesData(); });
+  }
+
   function loadSales() {
-    api.getSales().then(function (d) { S.sales = d; S.costs = Object.assign({}, d.costs || {}); if (S.tab === 'sales') renderMain(); })
-      .catch(function (e) { toast('매출을 불러오지 못했어요: ' + e.message); });
+    return api.getSales().then(function (d) {
+      S.sales = d; S.costs = Object.assign({}, d.costs || {}); if (S.tab === 'sales') renderMain();
+      if (NB && Date.now() - BK.lastAuto > 10 * 60 * 1000) backupNow(d, true);   // 받은 김에 이 컴퓨터에도 저장
+    }).catch(function (e) { toast('매출을 불러오지 못했어요: ' + e.message); });
   }
   function aggregate(recs) {
     var by = {}, total = 0;
@@ -374,8 +478,9 @@
   }
   function viewSales() {
     var h = '<div class="sales-wrap"><div class="chips" style="margin-bottom:18px">' +
-      [['week', '주별'], ['month', '월별'], ['cost', '원가']].map(function (t) { return tabBtn2('salesView', t[0], t[1], S.salesView); }).join('') +
+      [['week', '주별'], ['month', '월별'], ['cost', '원가'], ['data', '가져오기·백업']].map(function (t) { return tabBtn2('salesView', t[0], t[1], S.salesView); }).join('') +
       '<span class="spacer"></span><button class="btn sm" data-act="reloadSales">새로고침</button></div>';
+    if (S.salesView === 'data') return h + viewSalesData() + '</div>';
     if (!S.sales) return h + '<div class="empty">불러오는 중…</div></div>';
     var d = S.sales, byDate = d.salesByDate || {};
     if (S.salesView === 'cost') {
@@ -703,6 +808,11 @@
         if (!await ask('주문번호를 1번부터 다시 시작할까요? (진행 중인 주문은 그대로예요)')) return;
         api.resetNumber().then(function () { toast('다음 주문부터 1번이에요'); }).catch(function (e) { say('실패: ' + e.message); }); return;
       case 'reprint': return reprint(findOrder(t.dataset.id));
+      case 'importSales': return importOld();
+      case 'backupNow': BK.busy = 'backup'; rerenderSalesData(); return backupNow().then(function () { BK.busy = ''; rerenderSalesData(); });
+      case 'backupOpen': return NB.openFolder().catch(function (e) { say('폴더를 열지 못했어요\n' + cleanErr(e)); });
+      case 'backupDownload': return downloadBackup();
+      case 'restorePick': return pickRestore();
       case 'rcDoc': S.rcDoc = v; return rerenderReceipt();
       case 'rcSample': S.rcSample = v; return rerenderReceipt();
       case 'rcSave': return rcSave();
@@ -744,7 +854,7 @@
       }
       case 'soClear': if (await ask('모든 품절을 해제할까요?')) saveSoldout({ items: {}, temps: {}, ingredients: {} }); return;
       // 매출
-      case 'salesView': S.salesView = v; S.openKey = null; renderMain(); return;
+      case 'salesView': S.salesView = v; S.openKey = null; renderMain(); if (v === 'data') refreshBackupInfo(); return;
       case 'reloadSales': S.sales = null; renderMain(); loadSales(); return;
       case 'openKey': S.openKey = S.openKey === v ? null : v; S.ordersOpen = false; renderMain(); return;
       case 'ordersOpen': S.ordersOpen = !S.ordersOpen; renderMain(); return;

@@ -64,5 +64,15 @@ async function waitFile(prev) {
   const s2 = await printer.select('없는 프린터');
   assert.strictEqual(s2.printer, 'SEWOO Test');
   await printer.select(null);
+  // v1.3: 매출 백업 (앱 내부 사본)
+  const backup = require('../backup');
+  const bdir = fs.mkdtempSync(path.join(os.tmpdir(), 'rodem-backup-'));
+  backup.useDir(bdir);
+  const saved = backup.save({ dates: ['2026-12-06'], salesByDate: { '2026-12-06': [{ id: 'a', items: [], total: 2500 }, { id: 'b', items: [], total: 2000 }] }, costs: { '아메리카노': 600 } });
+  const bi = backup.info();
+  assert.strictEqual(saved.records, 2); assert.strictEqual(bi.count, 1); assert.strictEqual(bi.last.records, 2);
+  assert.ok(fs.existsSync(path.join(bdir, 'latest.json')));
+  console.log('백업 OK', saved.file);
+
   console.log('모든 테스트 통과');
 })().catch((e) => { console.error('테스트 실패:', e); process.exit(1); });

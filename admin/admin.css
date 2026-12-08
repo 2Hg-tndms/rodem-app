@@ -231,3 +231,11 @@ table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-c
 .pv-ch i { font-style: normal; display: inline-block; transform-origin: center bottom; padding-bottom: .12em; }
 .pv-cut { border-top: 1.5px dashed #b9b2aa; margin: 6px -18px 14px; position: relative; height: 0; }
 .pv-cut span { position: absolute; right: 8px; top: -9px; background: #fffefa; font-size: 11px; color: #9a9088; padding: 0 4px; }
+
+/* ---------- 매출: 가져오기·백업 ---------- */
+.data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 22px; align-items: start; }
+.data-card { padding: 22px 26px; }
+.data-card .sec { margin-top: 0; }
+.data-card p { font-size: 16px; line-height: 1.6; color: var(--mocha); margin: 0 0 12px; word-break: keep-all; }
+.data-notes { margin: 0 0 18px; padding-left: 20px; font-size: 15px; line-height: 1.7; color: var(--mocha); word-break: keep-all; }
+.data-btns { display: flex; gap: 10px; flex-wrap: wrap; }

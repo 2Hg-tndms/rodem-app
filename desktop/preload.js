@@ -12,5 +12,10 @@ contextBridge.exposeInMainWorld('rodemNative', {
     select: (name) => ipcRenderer.invoke('rodem:printer-select', name || null), // null = 자동 선택
     test: () => ipcRenderer.invoke('rodem:printer-test')        // 테스트 출력
   },
+  backup: {                                                       // v1.3~ 매출 백업 (앱 내부 사본)
+    save: (data) => ipcRenderer.invoke('rodem:backup-save', data),
+    info: () => ipcRenderer.invoke('rodem:backup-info'),
+    openFolder: () => ipcRenderer.invoke('rodem:backup-open')
+  },
   openDriverPage: () => ipcRenderer.invoke('rodem:open-driver-page')
 });

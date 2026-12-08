@@ -4,6 +4,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker, Menu } = r
 const os = require('os');
 const path = require('path');
 const printer = require('./printer');
+const backup = require('./backup');
 
 const ADMIN_URL = process.env.RODEM_URL || 'https://rodem-app.vercel.app/admin/';
 const ORIGIN = new URL(ADMIN_URL).origin;
@@ -92,6 +93,9 @@ ipcMain.handle('rodem:print-jobs', (e, jobs) => { fromAdmin(e); return printer.p
 ipcMain.handle('rodem:printer-status', (e) => { fromAdmin(e); return printer.status(); });
 ipcMain.handle('rodem:printer-select', (e, name) => { fromAdmin(e); return printer.select(typeof name === 'string' ? name : null); });
 ipcMain.handle('rodem:printer-test', (e) => { fromAdmin(e); return printer.testPrint(); });
+ipcMain.handle('rodem:backup-save', (e, data) => { fromAdmin(e); return backup.save(data); });
+ipcMain.handle('rodem:backup-info', (e) => { fromAdmin(e); return backup.info(); });
+ipcMain.handle('rodem:backup-open', async (e) => { fromAdmin(e); backup.info(); const err = await shell.openPath(backup.info().dir); if (err) throw new Error(err); return true; });
 ipcMain.handle('rodem:open-driver-page', (e) => { fromAdmin(e); return shell.openExternal(printer.SEWOO_DRIVER_PAGE); });
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -99,6 +103,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(() => {
   printer.useSettingsFile(path.join(app.getPath('userData'), 'printer.json'));
   printer.useDllPath(path.join(app.getPath('userData'), 'RodemRaw-1.dll'));
+  backup.useDir(path.join(app.getPath('userData'), 'backup'));
   powerSaveBlocker.start('prevent-app-suspension'); // 운영 중 앱이 잠들지 않게 (화면 꺼짐은 허용)
   createWindow();
 });

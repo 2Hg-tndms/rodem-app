@@ -101,6 +101,7 @@
     getSales: function () { return request('GET', '/api/sales', null, true); },
     saveCosts: function (costs) { return request('POST', '/api/sales', { action: 'cost', costs: costs }, true); },
     importSales: function () { return request('POST', '/api/sales', { action: 'import' }, true); },
+    restoreSales: function (salesByDate, costs) { return request('POST', '/api/sales', { action: 'restore', salesByDate: salesByDate, costs: costs }, true); },
     updateSale: function (date, id, items, total) { return request('PUT', '/api/sales', { saleDate: date, id: id, items: items, total: total }, true); },
     deleteSale: function (date, id) { return request('DELETE', '/api/sales', { saleDate: date, id: id }, true); }
   };
