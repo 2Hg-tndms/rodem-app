@@ -1,0 +1,14 @@
+{
+  "appId": "cafe.rodem.kiosk",
+  "appName": "RODEM KIOSK",
+  "webDir": "www",
+  "server": {
+    "url": "https://rodem-app.vercel.app/kiosk/",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#F3ECE2"
+  }
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>RODEM KIOSK</title>
+<style>
+  html,body{margin:0;height:100%;background:#F3ECE2;color:#3b2a1e;font-family:'Noto Sans KR',sans-serif;-webkit-user-select:none;user-select:none}
+  .w{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+  .logo{font-size:48px;font-weight:800;letter-spacing:8px}
+  h1{font-size:28px;margin:32px 0 10px}
+  p{font-size:19px;color:#7a6656;margin:0 0 34px;line-height:1.6;word-break:keep-all}
+  button{font-size:22px;font-weight:700;padding:18px 56px;border:0;border-radius:999px;background:#D46A4F;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+  small{display:block;margin-top:22px;font-size:15px;color:#a08c7a}
+</style></head>
+<body><div class="w">
+  <div class="logo">RODEM</div>
+  <h1>잠시 연결이 끊겼어요</h1>
+  <p>인터넷(와이파이) 연결을 확인해 주세요.<br>연결되면 자동으로 다시 열려요.</p>
+  <button onclick="go()">다시 시도</button>
+  <small id="t">10초 뒤 자동으로 다시 시도해요</small>
+</div>
+<script>
+  var URL_ = 'https://rodem-app.vercel.app/kiosk/';
+  function go(){ location.replace(URL_); }
+  var n = 10; setInterval(function(){ n--; if (n <= 0) go(); else document.getElementById('t').textContent = n + '초 뒤 자동으로 다시 시도해요'; }, 1000);
+  window.addEventListener('online', go);
+</script>
+</body></html>

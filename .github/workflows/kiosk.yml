@@ -1,0 +1,85 @@
+# 키오스크 앱 RODEM KIOSK (안드로이드 APK) 빌드
+# main 에서 kiosk-app/ 이 바뀌면 → APK 를 만들어 GitHub Releases(태그 kiosk-v버전)에 올림
+# 새 버전을 낼 때는 kiosk-app/package.json 의 version 을 올리기
+name: RODEM KIOSK 앱 빌드
+
+on:
+  push:
+    branches: [main]
+    paths: ['kiosk-app/**', '.github/workflows/kiosk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kiosk-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kiosk-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx cap sync android
+      - name: 버전 번호
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: 서명 키 준비 (GitHub Secret)
+        id: key
+        env:
+          KS_B64: ${{ secrets.KIOSK_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/rodem-kiosk.keystore"
+            echo "path=$RUNNER_TEMP/rodem-kiosk.keystore" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::KIOSK_KEYSTORE_B64 Secret 이 없어서 디버그 키로 서명해요 (Releases 에는 올리지 않음)"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: APK 만들기
+        working-directory: kiosk-app/android
+        env:
+          KIOSK_KEYSTORE: ${{ steps.key.outputs.path }}
+          KIOSK_KEY_PASSWORD: ${{ secrets.KIOSK_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/RODEM-KIOSK-${{ steps.v.outputs.version }}.apk"
+      - name: APK 확인 (서명·패키지·버전)
+        working-directory: ${{ github.workspace }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "RODEM-KIOSK-${{ steps.v.outputs.version }}.apk" | tee cert.txt
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then grep -q "CN=RODEM KIOSK" cert.txt; fi
+          "$BT/aapt2" dump badging "RODEM-KIOSK-${{ steps.v.outputs.version }}.apk" | head -5 | tee badging.txt
+          grep -q "package: name='cafe.rodem.kiosk'" badging.txt
+          grep -q "versionName='${{ steps.v.outputs.version }}'" badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RODEM-KIOSK
+          path: RODEM-KIOSK-*.apk
+      - name: Releases 에 올리기
+        if: steps.key.outputs.signed == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kiosk-v${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: RODEM KIOSK ${{ steps.v.outputs.version }}
+          make_latest: false
+          overwrite_files: true
+          files: RODEM-KIOSK-*.apk
+          body: |
+            로뎀카페 키오스크 앱 RODEM KIOSK (안드로이드 태블릿용) 설치 파일입니다.
+            태블릿에서 아래 RODEM-KIOSK-*.apk 를 받아 설치하세요.
+            ("출처를 알 수 없는 앱" 설치 허용이 필요할 수 있어요)
