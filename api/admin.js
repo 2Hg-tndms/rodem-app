@@ -39,7 +39,8 @@ module.exports = C.handler(async (req, res) => {
     return res.status(200).json({ ok: true, soldout: clean, ver });
   }
   if (req.method === 'PUT' && body.type === 'receipt') {
-    if (!body.receipt || typeof body.receipt !== 'object') return res.status(400).json({ error: 'invalid receipt' });
+    if (!body.receipt || typeof body.receipt !== 'object' || Array.isArray(body.receipt)) return res.status(400).json({ error: 'invalid receipt' });
+    if (JSON.stringify(body.receipt).length > 8000) return res.status(413).json({ error: 'receipt too large' });
     await db.set(C.K.receipt, JSON.stringify(body.receipt));
     const ver = await C.bump('menu');
     return res.status(200).json({ ok: true, ver });

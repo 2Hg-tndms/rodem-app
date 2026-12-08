@@ -88,6 +88,7 @@ function fromAdmin(e) {
   if (!ok) throw new Error('허용되지 않은 화면');
 }
 ipcMain.handle('rodem:print', (e, payload) => { fromAdmin(e); return printer.print(payload); });
+ipcMain.handle('rodem:print-jobs', (e, jobs) => { fromAdmin(e); return printer.printJobs(jobs); });
 ipcMain.handle('rodem:printer-status', (e) => { fromAdmin(e); return printer.status(); });
 ipcMain.handle('rodem:printer-select', (e, name) => { fromAdmin(e); return printer.select(typeof name === 'string' ? name : null); });
 ipcMain.handle('rodem:printer-test', (e) => { fromAdmin(e); return printer.testPrint(); });

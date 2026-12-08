@@ -18,7 +18,8 @@
     st: null, netOk: true,
     edit: null,                    // 주문 수정 창 {ctx, date, order, shot, light, saving}
     sales: null, salesView: 'week', openKey: null, ordersOpen: false, collapsed: {}, costs: {}, costLabel: '원가 저장',
-    draft: null, dirty: false, saving: false
+    draft: null, dirty: false, saving: false,
+    rc: null, rcBase: null, rcDirty: false, rcSaving: false, rcDoc: 'ticket', rcSample: 'sample'
   };
   var poller = null, printed = {}, primed = false;
 
@@ -171,7 +172,7 @@
       .catch(function (e) { renderLogin(e.status === 401 ? '비밀번호가 틀렸어요' : '서버에 연결할 수 없어요 (' + e.message + ')'); });
   }
   async function logout() {
-    if (S.dirty && !await ask('편집 중인 내용이 저장되지 않았어요. 그래도 나갈까요?')) return;
+    if ((S.dirty || S.rcDirty) && !await ask('저장하지 않은 내용이 있어요. 그래도 나갈까요?')) return;
     R.clearPw(); if (poller) poller.stop(); poller = null; S.authed = false; S.st = null; renderLogin();
   }
   function enter() {
@@ -201,11 +202,11 @@
     todo.forEach(function (o) { printed[o.id] = 1; });
     if (!S.autoPrint || !S.printHere) return;
     todo.reduce(function (p, o) {
-      return p.then(function () { return R.printOrder(o, 'ticket').catch(function (e) { toast(o.number + '번 자동출력 실패 — 프린터를 확인해 주세요'); if (NP) checkPrinter(); }); });
+      return p.then(function () { return R.printOrder(o, 'auto', S.st.receipt).catch(function (e) { toast(o.number + '번 자동출력 실패 — 프린터를 확인해 주세요'); if (NP) checkPrinter(); }); });
     }, Promise.resolve());
   }
   function reprint(o) {
-    R.printOrder(o, 'both').then(function () { toast(o.number + '번 출력했어요'); })
+    R.printOrder(o, 'reprint', S.st.receipt).then(function () { toast(o.number + '번 출력했어요'); })
       .catch(function (e) { printFailed(cleanErr(e)); });
   }
 
@@ -219,6 +220,11 @@
     renderTop();
     // 편집 탭은 입력 중인 내용을 지키기 위해 폴링으로 다시 그리지 않음
     if (S.tab === 'edit' && document.getElementById('editor')) return;
+    if (S.tab === 'receipt' && document.getElementById('rc-form')) {
+      // 다른 컴퓨터에서 저장했고 여기서 고치는 중이 아니면 새 설정으로
+      if (!S.rcDirty && !S.rcSaving && JSON.stringify(S.st.receipt || null) !== S.rcBase) { rcStart(); rerenderReceipt(); }
+      return;
+    }
     renderMain();
   }
   function tabBtn(id, label, cur) { return '<button class="btn ' + (cur === id ? 'on' : '') + '" data-act="tab" data-v="' + id + '">' + label + '</button>'; }
@@ -226,7 +232,7 @@
     var el = document.getElementById('top'); if (!el || !S.st) return;
     var o = S.st.open || {}, pending = (S.st.orders || []).filter(function (x) { return x.status === 'pending'; }).length;
     var h = '<div class="top-row"><span class="brand">RODEM</span><div class="tabs">' +
-      tabBtn('counter', '카운터' + (pending ? ' · ' + pending : ''), S.tab) + tabBtn('sales', '매출', S.tab) + tabBtn('edit', '편집', S.tab) +
+      tabBtn('counter', '카운터' + (pending ? ' · ' + pending : ''), S.tab) + tabBtn('sales', '매출', S.tab) + tabBtn('edit', '편집', S.tab) + tabBtn('receipt', '영수증', S.tab) +
       '</div><span class="spacer"></span>' +
       '<span class="net ' + (S.netOk ? '' : 'bad') + '">' + (S.netOk ? '서버 연결됨' : '⚠ 서버 연결 끊김 — 다시 시도 중') + '</span>' +
       '<button class="btn ' + (o.isOpen ? 'green' : 'dark') + '" data-act="toggleOpen"><span class="dot" style="opacity:' + (o.isOpen ? 1 : .45) + '"></span>' + (o.isOpen ? '영업중' : '마감') + '</button>' +
@@ -253,6 +259,7 @@
     var el = document.getElementById('main'); if (!el) return;
     if (S.tab === 'counter') el.innerHTML = S.sub === 'orders' ? viewOrders() : viewSoldout();
     else if (S.tab === 'sales') el.innerHTML = viewSales();
+    else if (S.tab === 'receipt') { el.innerHTML = viewReceipt(); rcPreview(); }
     else el.innerHTML = viewEditor();
   }
 
@@ -440,6 +447,131 @@
       .catch(function (err) { e.saving = false; renderModal(); say('저장 실패: ' + err.message); });
   }
 
+  /* ---------- 영수증 (5단계): 주문증·영수증 디자인 + 미리보기 + 테스트 출력 ----------
+   * 설정은 서버(app:receipt)에 저장 → 모든 컴퓨터의 관리자 앱에 적용. 출력 명령은 shared/receipt.js 가 만듦 */
+  var RC = window.RODEM_RECEIPT;
+  function rcStart() { S.rc = RC.normalize(S.st.receipt); S.rcBase = JSON.stringify(S.st.receipt || null); S.rcDirty = false; }
+  function rcMark() {
+    S.rcDirty = true;
+    var s = document.getElementById('rcState'); if (s) { s.textContent = '저장하지 않은 변경이 있어요'; s.className = 'state dirty'; }
+    var b = document.getElementById('rcSave'); if (b) b.disabled = false;
+  }
+  function rcSel(path, val, opts) {
+    return '<select class="in" data-rc="' + path + '">' + opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('') + '</select>';
+  }
+  function rcSize(path, val) { return rcSel(path, val, RC.SIZE_LABELS); }
+  function rcText(path, val, ph) { return '<input class="in" data-rc="' + path + '" value="' + esc(val) + '" placeholder="' + esc(ph || '') + '">'; }
+  function rcNum(path, val, min, max) { return '<input class="in num" type="number" min="' + min + '" max="' + max + '" data-rc="' + path + '" value="' + val + '">'; }
+  function rcChk(path, val, label) { return '<label class="rc-chk"><input type="checkbox" data-rc="' + path + '"' + (val ? ' checked' : '') + '> ' + label + '</label>'; }
+  function rcRow(label, inner) { return '<div class="rc-row"><span class="rc-l">' + label + '</span><span class="rc-v">' + inner + '</span></div>'; }
+  var MODES = [['ticket', '주문증만'], ['receipt', '영수증만'], ['both', '주문증 + 영수증']];
+
+  function viewReceipt() {
+    if (!S.rc) rcStart();
+    var r = S.rc, doc = S.rcDoc, d = r[doc], N = window.rodemNative;
+    var canPrint = !!(N && N.printJobs);
+    var h = '<div id="rc-form"><div class="ed-bar"><span id="rcState" class="state ' + (S.rcDirty ? 'dirty' : '') + '">' +
+      (S.rcDirty ? '저장하지 않은 변경이 있어요' : '저장된 상태예요 · 저장하면 모든 컴퓨터의 출력에 바로 적용돼요') + '</span>' +
+      '<button class="btn" data-act="rcDefault">기본값으로</button><button class="btn" data-act="rcRevert">되돌리기</button>' +
+      '<button class="btn primary" id="rcSave" data-act="rcSave" ' + (S.rcDirty && !S.rcSaving ? '' : 'disabled') + '>' + (S.rcSaving ? '저장 중…' : '저장') + '</button></div>';
+    h += '<div class="rc-wrap"><div class="rc-left">';
+    h += '<div class="card rc-card"><h2 class="sec">출력 방식</h2>' +
+      rcRow('새 주문 자동출력', rcSel('autoMode', r.autoMode, MODES)) +
+      rcRow('재출력 버튼', rcSel('reprintMode', r.reprintMode, MODES)) +
+      rcRow('종이 폭', rcSel('paperCols', r.paperCols, [[48, '80mm (한 줄 48칸)'], [32, '58mm (한 줄 32칸)']])) +
+      rcRow('구분선 길이', rcNum('lineLen', r.lineLen, 8, r.paperCols) + ' <span class="rc-hint">칸 (최대 ' + r.paperCols + ')</span>') + '</div>';
+    h += '<div class="rc-doctabs">' + tabBtn2('rcDoc', 'ticket', '주문증 (주방용)', doc) + tabBtn2('rcDoc', 'receipt', '영수증 (손님용)', doc) + '</div>';
+    h += '<div class="card rc-card">';
+    if (doc === 'ticket') {
+      h += rcRow('제목', rcText('ticket.title', d.title, '비우면 제목 없음') + rcSize('ticket.titleSize', d.titleSize)) +
+        rcRow('진동벨', rcText('ticket.bellLabel', d.bellLabel, '비우면 글자 없이 번호만') + rcSize('ticket.bellSize', d.bellSize)) +
+        rcRow('표시', rcChk('ticket.showOrderNo', d.showOrderNo, '주문번호') + rcChk('ticket.showTime', d.showTime, '시간') + rcChk('ticket.showNotes', d.showNotes, '현금·쿠폰 표시')) +
+        rcRow('메뉴 글자', rcSize('ticket.itemSize', d.itemSize)) +
+        rcRow('옵션 글자', rcSize('ticket.optSize', d.optSize) + ' <span class="rc-hint">ICE · 샷추가 같은 줄</span>') +
+        rcRow('합계', rcChk('ticket.showTotal', d.showTotal, '보이기') + rcSize('ticket.totalSize', d.totalSize) +
+          rcSel('ticket.totalAlign', d.totalAlign, [['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']])) +
+        rcRow('아래 문구', '<textarea class="in rc-ta" data-rc="ticket.footer" rows="2" placeholder="예: 맛있게 만들어 주세요">' + esc(d.footer) + '</textarea>') +
+        rcRow('자르기 전 빈 줄', rcNum('ticket.feed', d.feed, 0, 10));
+    } else {
+      h += rcRow('가게 이름', rcText('receipt.name', d.name, '비우면 없음') + rcSize('receipt.nameSize', d.nameSize)) +
+        rcRow('영문 이름', rcText('receipt.sub', d.sub, '비우면 없음') + rcSize('receipt.subSize', d.subSize)) +
+        rcRow('진동벨 글자', rcSize('receipt.bellSize', d.bellSize)) +
+        rcRow('표시', rcChk('receipt.showOrderNo', d.showOrderNo, '주문번호') + rcChk('receipt.showTime', d.showTime, '시간') + rcChk('receipt.showNotes', d.showNotes, '현금·쿠폰 표시')) +
+        rcRow('메뉴 글자', rcSize('receipt.itemSize', d.itemSize)) +
+        rcRow('금액 위치', rcSel('receipt.priceStyle', d.priceStyle, [['below', '메뉴 아래 줄'], ['right', '같은 줄 오른쪽']])) +
+        rcRow('합계 글자', rcSize('receipt.totalSize', d.totalSize)) +
+        rcRow('아래 문구', '<textarea class="in rc-ta" data-rc="receipt.footer" rows="2" placeholder="예: 감사합니다 :)">' + esc(d.footer) + '</textarea>') +
+        rcRow('자르기 전 빈 줄', rcNum('receipt.feed', d.feed, 0, 10));
+    }
+    h += '</div></div>';
+    var latest = (S.st.orders || [])[0];
+    h += '<div class="rc-right"><div class="rc-pv-bar">' +
+      tabBtn2('rcSample', 'sample', '예시 주문', S.rcSample) +
+      (latest ? tabBtn2('rcSample', 'latest', '최근 주문 (' + latest.number + '번)', S.rcSample) : '') +
+      '<span class="spacer"></span><button class="btn sm" data-act="rcTest" ' + (canPrint ? '' : 'disabled title="관리자 앱 v1.2.0 이상에서 할 수 있어요"') + '>이 종이 테스트 출력</button></div>' +
+      (canPrint ? '' : '<p class="rc-hint">' + (N ? '테스트 출력은 관리자 앱을 v1.2.0 이상으로 업데이트하면 할 수 있어요' : '테스트 출력은 관리자 앱(RODEM)에서 할 수 있어요') + '</p>') +
+      '<div id="rc-preview"></div><p class="rc-hint">미리보기는 실제 종이와 거의 같지만 글꼴 모양은 조금 달라요</p></div></div></div>';
+    return h;
+  }
+  function rcOrder() {
+    var latest = (S.st.orders || [])[0];
+    if (S.rcSample === 'latest' && latest) return R.printPayload(latest, S.rcDoc);
+    return RC.SAMPLE;
+  }
+  function paperHTML(ops, cols) {
+    var lines = RC.layoutLines(ops, cols), W = cols === 32 ? 280 : 400, cell = W / cols, lh = cell * 2.5, fs = cell * 1.78;
+    var h = '<div class="paper" style="width:' + (W + 36) + 'px">';
+    lines.forEach(function (ln) {
+      if (ln.cut) { h += '<div class="pv-cut"><span>✂ 자르는 곳</span></div>'; return; }
+      h += '<div class="pv-line" style="height:' + (lh * ln.height) + 'px;justify-content:' + ['flex-start', 'center', 'flex-end'][ln.align] + '">';
+      ln.segs.forEach(function (g) {
+        var hm = ((g.size >> 4) & 15) + 1, vm = (g.size & 15) + 1, w = cell * (g.wide ? 2 : 1) * hm;
+        h += '<span class="pv-ch" style="width:' + w + 'px;height:' + (lh * vm) + 'px;font-size:' + (fs * vm) + 'px">' +
+          '<i style="transform:scaleX(' + (hm / vm) + ')">' + (g.ch === ' ' ? '&nbsp;' : esc(g.ch)) + '</i></span>';
+      });
+      h += '</div>';
+    });
+    return h + '</div>';
+  }
+  function rcPreview() {
+    var el = document.getElementById('rc-preview'); if (!el || !S.rc) return;
+    var r = RC.normalize(S.rc), ops = RC.build(rcOrder(), r, S.rcDoc)[0];
+    el.innerHTML = paperHTML(ops, r.paperCols);
+  }
+  function rcSet(path, val) {
+    var p = path.split('.'), o = S.rc;
+    for (var i = 0; i < p.length - 1; i++) o = o[p[i]];
+    o[p[p.length - 1]] = val;
+  }
+  function rcInput(t) {
+    var path = t.dataset.rc, v;
+    if (t.type === 'checkbox') v = t.checked;
+    else if (t.type === 'number' || path === 'paperCols') v = Number(t.value);
+    else v = t.value;
+    rcSet(path, v); rcMark();
+    if (path === 'paperCols') { S.rc = RC.normalize(S.rc); rerenderReceipt(); } else rcPreview();
+  }
+  function rerenderReceipt() {
+    var el = document.getElementById('main'); if (!el || S.tab !== 'receipt') return;
+    var y = window.scrollY; el.innerHTML = viewReceipt(); rcPreview(); window.scrollTo(0, y);
+  }
+  function rcSave() {
+    var clean = RC.normalize(S.rc);
+    S.rcSaving = true; rerenderReceipt();
+    api.saveReceipt(clean).then(function () {
+      S.rcSaving = false; S.rcDirty = false; toast('저장했어요 · 모든 컴퓨터의 출력에 적용돼요');
+      return poller.refresh();
+    }).then(function () { rcStart(); rerenderReceipt(); })
+      .catch(function (e) { S.rcSaving = false; rerenderReceipt(); say('저장 실패: ' + e.message); });
+  }
+  function rcTest() {
+    var r = RC.normalize(S.rc), jobs = RC.build(rcOrder(), r, S.rcDoc);
+    window.rodemNative.printJobs(jobs).then(function () { toast((S.rcDoc === 'ticket' ? '주문증' : '영수증') + ' 테스트 출력을 보냈어요'); },
+      function (e) { printFailed(cleanErr(e)); });
+  }
+
   /* ---------- 편집 (메뉴·가격·사진) ---------- */
   function startDraft() { S.draft = clone(menu()); S.dirty = false; }
   function markDirty() {
@@ -552,6 +684,7 @@
       case 'logout': return logout();
       case 'tab':
         if (S.tab === 'edit' && v !== 'edit' && S.dirty && !await ask('편집 내용이 저장되지 않았어요. 다른 탭으로 갈까요? (편집 내용은 그대로 남아 있어요)')) return;
+        if (S.tab === 'receipt' && v !== 'receipt' && S.rcDirty && !await ask('영수증 설정이 저장되지 않았어요. 다른 탭으로 갈까요? (바꾼 내용은 그대로 남아 있어요)')) return;
         S.tab = v; if (v === 'sales' && !S.sales) loadSales(); if (v === 'edit' && !S.dirty) S.draft = null;
         document.getElementById('main').innerHTML = ''; render(); window.scrollTo(0, 0); return;
       case 'sub': S.sub = v; renderTop(); renderMain(); return;
@@ -570,6 +703,14 @@
         if (!await ask('주문번호를 1번부터 다시 시작할까요? (진행 중인 주문은 그대로예요)')) return;
         api.resetNumber().then(function () { toast('다음 주문부터 1번이에요'); }).catch(function (e) { say('실패: ' + e.message); }); return;
       case 'reprint': return reprint(findOrder(t.dataset.id));
+      case 'rcDoc': S.rcDoc = v; return rerenderReceipt();
+      case 'rcSample': S.rcSample = v; return rerenderReceipt();
+      case 'rcSave': return rcSave();
+      case 'rcTest': return rcTest();
+      case 'rcRevert': if (!S.rcDirty || await ask('저장하지 않은 변경을 모두 되돌릴까요?')) { rcStart(); rerenderReceipt(); } return;
+      case 'rcDefault':
+        if (!await ask('주문증·영수증 설정을 처음 기본값으로 바꿀까요?\n저장을 눌러야 실제로 적용돼요')) return;
+        S.rc = RC.normalize(null); rcMark(); return rerenderReceipt();
       case 'prnOpen': openPrinter(); return checkPrinter();
       case 'prnClose': return closePrinter();
       case 'prnRecheck': PRN.msg = ''; return checkPrinter();
@@ -689,7 +830,9 @@
       S.draft.categories[+t.value].items.push(moved); markDirty(); return rerenderEditor();
     }
   });
-  window.addEventListener('beforeunload', function (e) { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t.dataset && t.dataset.rc && t.tagName !== 'SELECT' && t.type !== 'checkbox') rcInput(t); });
+  document.addEventListener('change', function (ev) { var t = ev.target; if (t.dataset && t.dataset.rc && (t.tagName === 'SELECT' || t.type === 'checkbox')) rcInput(t); });
+  window.addEventListener('beforeunload', function (e) { if (S.dirty || S.rcDirty) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- 시작 ---------- */
   if (R.getPw()) api.login(R.getPw()).then(enter).catch(function () { R.clearPw(); renderLogin(); });

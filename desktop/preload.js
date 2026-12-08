@@ -5,7 +5,8 @@ contextBridge.exposeInMainWorld('rodemNative', {
   app: 'RODEM',
   version: ipcRenderer.sendSync('rodem:version'),
   bootId: ipcRenderer.sendSync('rodem:boot-id'),
-  print: (payload) => ipcRenderer.invoke('rodem:print', payload),
+  print: (payload) => ipcRenderer.invoke('rodem:print', payload),          // v1.0~ 고정 레이아웃
+  printJobs: (jobs) => ipcRenderer.invoke('rodem:print-jobs', jobs),      // v1.2~ 화면에서 만든 레이아웃(ops 목록)
   printer: {
     status: () => ipcRenderer.invoke('rodem:printer-status'),   // 드라이버·프린터 확인
     select: (name) => ipcRenderer.invoke('rodem:printer-select', name || null), // null = 자동 선택

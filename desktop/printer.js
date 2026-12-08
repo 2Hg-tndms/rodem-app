@@ -295,6 +295,44 @@ function print(order) {
   });
 }
 
+/* ---------- 화면에서 만든 출력 명령(ops) → ESC/POS (v1.2.0~) ----------
+ * ops = [['init'], ['align', n], ['size', n], ['text', s], ['cut', 줄수]] — shared/receipt.js 가 만듦 */
+const OK_SIZES = new Set([0x00, 0x01, 0x10, 0x11, 0x22]);
+function encodeOps(ops) {
+  if (!Array.isArray(ops) || !ops.length || ops.length > 3000) throw new Error('출력 내용이 올바르지 않아요');
+  const c = [];
+  let textLen = 0;
+  for (const op of ops) {
+    if (!Array.isArray(op)) throw new Error('출력 내용이 올바르지 않아요');
+    const [a, v] = op;
+    if (a === 'init') init(c);
+    else if (a === 'align') { if (![0, 1, 2].includes(v)) throw new Error('정렬 값이 이상해요'); align(c, v); }
+    else if (a === 'size') { if (!OK_SIZES.has(v)) throw new Error('글자 크기 값이 이상해요'); size(c, v); }
+    else if (a === 'text') {
+      if (typeof v !== 'string') throw new Error('글자가 이상해요');
+      textLen += v.length; if (textLen > 20000) throw new Error('출력 내용이 너무 길어요');
+      text(c, v.replace(/[\x00-\x09\x0b-\x1f\x7f]/g, ''));   // 줄바꿈 말고 제어 문자는 빼기
+    }
+    else if (a === 'cut') {
+      const n = Number.isInteger(v) ? Math.max(0, Math.min(10, v)) : 3;
+      c.push(iconv.encode('\n'.repeat(n), 'euc-kr')); c.push(Buffer.from([GS, 0x56, 0x00]));
+    }
+    else throw new Error('모르는 출력 명령: ' + a);
+  }
+  return Buffer.concat(c);
+}
+function printJobs(jobs) {
+  if (!Array.isArray(jobs) || !jobs.length || jobs.length > 4) return Promise.reject(new Error('출력 내용이 없어요'));
+  let bufs;
+  try { bufs = jobs.map(encodeOps); } catch (e) { return Promise.reject(e); }
+  return enqueue(async () => {
+    const name = await targetPrinter();
+    try { await sendRaw(name, bufs); }
+    catch (e) { lastStatus = null; throw e; }
+    return { success: true, printer: name };
+  });
+}
+
 function buildTestPage() {
   const c = [];
   init(c);
@@ -315,4 +353,4 @@ function testPrint() {
   return enqueue(async () => { const name = await targetPrinter(); await sendRaw(name, [buildTestPage()]); return { success: true, printer: name }; });
 }
 
-module.exports = { print, testPrint, status, select, analyze, useSettingsFile, useDllPath, buildJobs, buildOrderTicket, buildCustomerReceipt, buildTestPage, SEWOO_DRIVER_PAGE };
+module.exports = { print, printJobs, encodeOps, testPrint, status, select, analyze, useSettingsFile, useDllPath, buildJobs, buildOrderTicket, buildCustomerReceipt, buildTestPage, SEWOO_DRIVER_PAGE };

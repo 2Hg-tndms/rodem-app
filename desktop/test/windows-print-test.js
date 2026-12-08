@@ -7,6 +7,7 @@ const path = require('path');
 const assert = require('assert');
 const iconv = require('iconv-lite');
 const printer = require('../printer');
+const RECEIPT = require('../../shared/receipt.js');
 
 const OUT = process.env.RODEM_TEST_OUT || 'C:\\rodem-test\\out.prn';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -49,6 +50,15 @@ async function waitFile(prev) {
   const got2 = await waitFile(got);
   assert.strictEqual(strip(got2), strip(printer.buildTestPage()), '테스트 출력 내용이 다름');
   console.log('테스트 출력 OK', (Date.now() - t1) + 'ms');
+
+  // v1.2: 화면에서 만든 레이아웃(ops) 출력 — 바꾼 설정(영수증, 금액 오른쪽, 꼬리말)
+  const custom = { receipt: { priceStyle: 'right', footer: '감사합니다', nameSize: '3x' } };
+  const jobs = RECEIPT.build(order, custom, 'receipt');
+  await printer.printJobs(jobs);
+  const got3 = await waitFile(got2);
+  assert.ok(got3.equals(printer.encodeOps(jobs[0])), 'ops 출력 바이트가 다름');
+  assert.ok(iconv.decode(got3, 'euc-kr').includes('감사합니다'), '꼬리말 없음');
+  console.log('레이아웃(ops) 출력 OK (' + got3.length + ' bytes)');
 
   // 직접 고르기 → 없는 프린터면 자동으로 돌아감
   const s2 = await printer.select('없는 프린터');

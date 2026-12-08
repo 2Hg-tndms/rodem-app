@@ -202,3 +202,32 @@ table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-c
 .prn-pick select { height: 44px; font-size: 16px; border-radius: 10px; padding: 0 10px; border: 1px solid var(--ink-10, #ddd); background: #fff; color: var(--ink, #222); }
 .prn-msg { font-size: 16px; font-weight: 600; margin: 12px 0 0; word-break: keep-all; }
 .prn .foot { flex-wrap: wrap; }
+
+/* ---------- 영수증 탭 ---------- */
+.rc-wrap { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+.rc-left { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.rc-right { flex: 0 0 auto; position: sticky; top: 190px; display: flex; flex-direction: column; gap: 10px; }
+.rc-card { padding: 18px 24px; }
+.rc-card .sec { margin-top: 0; }
+.rc-doctabs { display: flex; gap: 10px; }
+.rc-row { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--ink-10); }
+.rc-row:last-child { border-bottom: 0; }
+.rc-l { width: 120px; flex: none; font-size: 15px; color: var(--text-small, var(--mocha)); }
+.rc-v { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rc-v .in { flex: 0 1 auto; }
+.rc-v input.in:not(.num) { flex: 1 1 180px; }
+.rc-v select.in { min-width: 120px; }
+.rc-ta { flex: 1 1 100%; height: auto; padding: 8px 12px; resize: vertical; font: inherit; }
+.rc-chk { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; margin-right: 10px; cursor: pointer; }
+.rc-chk input { width: 18px; height: 18px; }
+.rc-hint { font-size: 13px; color: var(--text-small, var(--mocha)); margin: 0; }
+.rc-pv-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rc-pv-bar .spacer { flex: 1; }
+.paper { background: #fffefa; padding: 22px 18px 10px; box-shadow: 0 2px 6px rgba(0,0,0,.18), 0 10px 30px rgba(0,0,0,.12); border-radius: 4px;
+  max-height: calc(100vh - 300px); overflow-y: auto; }
+.pv-line { display: flex; align-items: flex-end; white-space: pre; }
+.pv-ch { display: inline-flex; align-items: flex-end; justify-content: center; overflow: visible; flex: none;
+  font-family: 'Malgun Gothic', 'Noto Sans KR', 'D2Coding', monospace; color: #111; line-height: 1; font-weight: 600; }
+.pv-ch i { font-style: normal; display: inline-block; transform-origin: center bottom; padding-bottom: .12em; }
+.pv-cut { border-top: 1.5px dashed #b9b2aa; margin: 6px -18px 14px; position: relative; height: 0; }
+.pv-cut span { position: absolute; right: 8px; top: -9px; background: #fffefa; font-size: 11px; color: #9a9088; padding: 0 4px; }

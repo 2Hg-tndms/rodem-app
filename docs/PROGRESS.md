@@ -9,7 +9,7 @@
 | 2 | 관리자 화면(웹): 카운터+품절 / 매출 / 편집 | ✅ 완료 (https://rodem-app.vercel.app/admin/) |
 | 3 | 키오스크 화면(웹) | ✅ 완료 (https://rodem-app.vercel.app/kiosk/) |
 | 4 | 관리자 앱 RODEM .exe + 출력 내장 | ✅ 빌드 완료 — 사용자 실제 출력 확인 대기 |
-| 5 | 영수증 디자인 탭 | |
+| 5 | 영수증 디자인 탭 | ✅ 관리자 앱 v1.2.0 (실제 종이 확인 대기) |
 | 6 | 기존 매출 이전 + 앱 내부 사본 | |
 | 7 | 키오스크 앱 RODEM KIOSK .apk | |
 | 8 | 자동 업데이트, 매뉴얼 | |
@@ -17,7 +17,7 @@
 
 서버 주소: **https://rodem-app.vercel.app**
 
-다음: **4단계 사용자 확인**(설치 → 로그인 → 재출력) 후 **5단계 영수증 디자인 탭**
+다음: 실제 프린터로 출력 확인(프린터 버튼 → 테스트 출력, 영수증 탭 → 이 종이 테스트 출력) 후 **6단계 기존 매출 이전 + 앱 내부 사본**
 
 결정 사항 전체: claude.ai 프로젝트 문서 `RODEM-app-plan`
 
@@ -77,3 +77,11 @@
 - 관리자 화면(앱에서만): 카운터 위 프린터 버튼, 프린터 창(상태·설치 안내·직접 고르기·테스트 출력), 드라이버 없으면 로그인 후 안내 창 자동 표시("이 컴퓨터에서 출력" ON 일 때). 재출력 실패 시 "프린터 확인" 버튼
 - 드라이버 분석(SEWOO TECH Lite 4.64): InstallShield → DriverLiteInstaller.exe 가 기종·포트를 골라 AddPrinterDriver/AddPrinter. Unidrv(LKNEW4.GPD) 무서명. 포트는 Windows 기본 USB00x 또는 세우테크 전용 USBPOS0(SWUSBMON, USB VID_0525/PID_A700). 사용권: 재배포·역분석 금지 → 앱에 넣지 않고 공식 사이트 안내만
 - 자동 테스트: Actions test 잡이 Generic / Text Only + 파일 포트로 "SEWOO Test" 프린터를 만들고 test/windows-print-test.js 실행 → 통과해야 build
+
+## 5단계 영수증 디자인 탭 (2026-12-08, 관리자 앱 v1.2.0)
+- `shared/receipt.js`: 설정 + 주문 → 출력 명령 목록(ops: init/align/size/text/cut). **기본값 = 기존 출력과 바이트 동일** (시각 줄 제외 확인)
+- 관리자 앱 v1.2.0: `rodemNative.printJobs(jobs)` → printer.js encodeOps(검증: 허용 명령·크기만, 글자 20000자 이하) → RAW. 레이아웃 로직은 웹에 있어서 앞으로 디자인을 바꿔도 앱 재설치 필요 없음
+- shared/rodem.js printOrder(order, mode, layout): mode 'auto'·'reprint' 는 설정값. 앱 v1.2+ → printJobs, v1.0~1.1 → 고정 레이아웃 print(payload), 브라우저 → localhost:4000
+- 설정(app:receipt, 8KB 이하): paperCols(48=80mm/32=58mm), lineLen, autoMode, reprintMode, ticket{title,titleSize,bellLabel,bellSize,showOrderNo,showTime,itemSize,optSize,showNotes,showTotal,totalSize,totalAlign,footer,feed}, receipt{name,nameSize,sub,subSize,bellSize,showOrderNo,showTime,itemSize,priceStyle(below|right),totalSize,showNotes,footer,feed}. 크기 = 1x/h2/w2/2x/3x
+- 관리자 "영수증" 탭: 출력 방식(자동출력·재출력 종이, 종이 폭, 구분선), 주문증/영수증 설정, 실시간 미리보기(예시 주문/최근 주문, 프린터처럼 줄바꿈·한글 2칸), 이 종이 테스트 출력(앱 v1.2+), 저장/되돌리기/기본값. 다른 컴퓨터가 저장하면 고치는 중이 아닐 때 자동 갱신
+- Windows 자동 테스트에 ops 출력(바꾼 설정) 바이트 비교 추가

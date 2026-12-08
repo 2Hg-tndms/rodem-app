@@ -158,15 +158,25 @@
   }
 
   /* ---------- 영수증 출력 ----------
-   * 관리자 앱(Electron)에서는 앱 안의 출력 기능을 쓰고,
-   * 브라우저에서는 기존 프린트 서버(localhost:4000, start.bat)로 보냅니다. */
-  function printOrder(order, mode) {
-    var payload = {
+   * 관리자 앱 v1.2~: 영수증 설정(layout)으로 화면에서 출력 명령을 만들어 앱에 넘김 (shared/receipt.js)
+   * 관리자 앱 v1.0~1.1: 앱 안의 고정 레이아웃
+   * 브라우저: 기존 프린트 서버(localhost:4000, start.bat) */
+  function printPayload(order, mode) {
+    return {
       mode: mode, orderNumber: order.number, name: order.bell, bell: order.bell,
       items: (order.items || []).map(function (it) { return { name: it.name, quantity: it.qty, price: it.price, options: optLabel(it) }; }),
       total: order.total, cash: order.cash, coupon: order.coupon
     };
-    if (window.rodemNative && window.rodemNative.print) return window.rodemNative.print(payload);
+  }
+  /** mode: 'ticket' | 'receipt' | 'both' | 'auto'(설정의 자동출력) | 'reprint'(설정의 재출력) */
+  function printOrder(order, mode, layout) {
+    var N = window.rodemNative, RC = window.RODEM_RECEIPT;
+    var s = RC ? RC.normalize(layout) : null;
+    if (mode === 'auto') mode = s ? s.autoMode : 'ticket';
+    if (mode === 'reprint') mode = s ? s.reprintMode : 'both';
+    var payload = printPayload(order, mode);
+    if (N && N.printJobs && RC) return N.printJobs(RC.build(payload, s, mode));
+    if (N && N.print) return N.print(payload);
     return fetch('http://localhost:4000/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json(); }).then(function (d) { if (!d.success) throw new Error(d.error || '출력 실패'); return d; });
   }
@@ -175,6 +185,6 @@
     SERVER: SERVER, fmt: fmt, won: won, timeStr: timeStr, fmtDate: fmtDate, esc: esc, asset: asset,
     shotsOf: shotsOf, optLabel: optLabel, labelOf: labelOf, lineText: lineText,
     allItems: allItems, temps: temps, canShot: canShot, canLight: canLight, itemSoldout: itemSoldout, soldoutReason: soldoutReason, priceOf: priceOf,
-    api: api, getPw: getPw, setPw: setPw, clearPw: clearPw, inSchedule: inSchedule, createPoller: createPoller, printOrder: printOrder
+    api: api, getPw: getPw, setPw: setPw, clearPw: clearPw, inSchedule: inSchedule, createPoller: createPoller, printOrder: printOrder, printPayload: printPayload
   };
 })();
