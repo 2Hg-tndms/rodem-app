@@ -266,7 +266,7 @@
 <div sc-camel-on-click="{{ noticeScrim }}" style="position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:rgba(28,22,30,.45);">
 <div style="width:min(560px,100%);background:var(--surface-2);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:40px 40px 32px;text-align:center;">
 <div style="font-family:var(--font-small);font-weight:600;font-size:16px;letter-spacing:5px;color:var(--text-small);">{{ notice.eyebrow }}</div>
-<div style="font-family:var(--font-display);font-size:clamp(24px,2.6vw,34px);line-height:1.35;color:var(--ink);margin-top:12px;word-break:keep-all;">{{ notice.title }}</div>
+<div style="font-family:var(--font-display);font-size:clamp(24px,2.6vw,34px);line-height:1.35;color:var(--ink);margin-top:12px;word-break:keep-all;white-space:pre-line;">{{ notice.title }}</div>
 <sc-if value="{{ notice.hasBody }}" hint-placeholder-val="{{ false }}">
 <div style="font-family:var(--font-body);font-size:clamp(17px,1.7vw,21px);line-height:1.55;color:var(--mocha);margin-top:14px;white-space:pre-line;word-break:keep-all;">{{ notice.body }}</div>
 </sc-if>
@@ -401,8 +401,10 @@ class Component extends DCLogic {
   goCheckout = () => { if (this.state.cart.length) this.setState({ stage:"checkout" }); };
   backToCart = () => this.setState({ stage:"menu" });
   pickBell = (n) => () => this.setState({ bellNo: this.state.bellNo === String(n) ? "" : String(n) });
-  toggleCash = () => this.setState({ cash: !this.state.cash });
-  toggleCoupon = () => this.setState({ coupon: !this.state.coupon });
+  // 현금·쿠폰을 켤 때마다 "카운터에 꼭 말씀해주세요" 안내 (디자인 모달)
+  payNotice(){ this.setState({ notice: { eyebrow: "NOTICE", title: "현금 결제 및 쿠폰 사용시\n카운터에 꼭 말씀해주세요", body: "", hasBody: false } }); }
+  toggleCash = () => { const on = !this.state.cash; this.setState({ cash: on }); if (on) this.payNotice(); };
+  toggleCoupon = () => { const on = !this.state.coupon; this.setState({ coupon: on }); if (on) this.payNotice(); };
   copyAccount = () => {
     try { navigator.clipboard.writeText(String(this.M().account.number || "").replace(/-/g,"")); } catch(e){}
     this.setState({ copyLabel:"복사됨" });
