@@ -1,14 +1,15 @@
 {
   "name": "rodem",
   "productName": "RODEM",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "로뎀카페 관리자 앱",
   "author": "RODEM CAFE",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis --x64 --publish never"
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "test:win": "node test/windows-print-test.js"
   },
   "dependencies": {
     "iconv-lite": "^0.6.3"

@@ -69,3 +69,11 @@
 - 빌드: main 에서 desktop/ 변경 push → `.github/workflows/desktop.yml`(windows-latest) → Releases(태그 desktop-v버전) 에 `RODEM-Setup-x.x.x.exe`. 새 버전은 desktop/package.json version 올리기 (작업 환경에서 태그 push 는 막혀 있음)
 - `.vercelignore` 로 desktop/.github/tools 는 Vercel 배포에서 제외
 - 로컬 확인 방법: `RODEM_URL=http://localhost:8787/admin/ RODEM_PRINT_DIR=폴더 npm start` (가짜 Redis 테스트 서버와 함께) — 자동출력 1장, 재출력 2장 확인함
+
+## 관리자 앱 v1.1.0 (2026-12-08) — 프린터 자동 찾기 + 드라이버 확인
+- 공유 이름(\\localhost\SEWOO) 방식 → **설치된 프린터에 RAW 로 직접 출력** (PowerShell + winspool. 도우미 DLL 은 userData/RodemRaw-1.dll 에 한 번 컴파일해 재사용)
+- 프린터 찾기(printer.js analyze): 세우테크 드라이버(이름 SEWOO/SLK, 파일 LKNEW4.*) 또는 포트 USBPOS* 인 프린터, USB 포트 우선. 직접 고른 프린터는 userData/printer.json
+- 드라이버 확인: `SWPOS Port Monitor` 등록 또는 세우테크 드라이버 존재. 상태 = ready / no-driver / no-printer / spooler
+- 관리자 화면(앱에서만): 카운터 위 프린터 버튼, 프린터 창(상태·설치 안내·직접 고르기·테스트 출력), 드라이버 없으면 로그인 후 안내 창 자동 표시("이 컴퓨터에서 출력" ON 일 때). 재출력 실패 시 "프린터 확인" 버튼
+- 드라이버 분석(SEWOO TECH Lite 4.64): InstallShield → DriverLiteInstaller.exe 가 기종·포트를 골라 AddPrinterDriver/AddPrinter. Unidrv(LKNEW4.GPD) 무서명. 포트는 Windows 기본 USB00x 또는 세우테크 전용 USBPOS0(SWUSBMON, USB VID_0525/PID_A700). 사용권: 재배포·역분석 금지 → 앱에 넣지 않고 공식 사이트 안내만
+- 자동 테스트: Actions test 잡이 Generic / Text Only + 파일 포트로 "SEWOO Test" 프린터를 만들고 test/windows-print-test.js 실행 → 통과해야 build

@@ -8,8 +8,11 @@
 2. 실행 → "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행** (서명 안 된 앱이라 처음에 뜸)
 3. 설치 후 바탕화면 **RODEM** 아이콘으로 실행
 
-## 프린터
-- 기존과 똑같이 SEWOO 프린터가 **공유 이름 `SEWOO`** 로 공유돼 있어야 합니다.
+## 프린터 (v1.1.0~)
+- **SEWOO 드라이버만 설치돼 있으면 됩니다.** 프린터 공유 설정·공유 이름은 필요 없어요. 앱이 설치된 SEWOO 프린터를 찾아 바로(RAW) 보냅니다.
+- 앱이 켜질 때 드라이버 설치 여부를 확인해요. 없으면 설치 안내 창이 뜹니다 ("이 컴퓨터에서 출력" 이 ON 인 컴퓨터에서만).
+- 카운터 위쪽 **프린터** 버튼 → 상태 확인, 프린터 직접 고르기, 테스트 출력
+- 드라이버: 세우테크 홈페이지(miniprinter.com) → 다운로드 → SEWOO TECH Lite Printer Driver. 사용권 조건상 앱·저장소에는 넣지 않음
 - 새 주문 자동출력 = 주문증, 재출력 = 주문증 + 영수증
 - 자동출력은 "자동출력" 과 "이 컴퓨터에서 출력" 이 둘 다 ON 인 컴퓨터에서만
 
@@ -20,5 +23,6 @@
 - F5 새로고침 · F11 전체화면 · Ctrl +/−/0 확대·축소 · Ctrl+Shift+I 개발자 도구
 
 ## 개발
-- `npm install` → `npm start` (RODEM_URL 로 다른 주소, RODEM_PRINT_DIR 로 프린터 대신 .prn 파일 저장)
+- `npm install` → `npm start` (RODEM_URL 로 다른 주소, RODEM_PRINT_DIR 로 프린터 대신 .prn 파일 저장, RODEM_FAKE_PRINTERS 로 가짜 Windows 프린터 정보 JSON)
+- 자동 테스트: GitHub Actions 가 Windows 에서 파일로 저장되는 가짜 "SEWOO Test" 프린터를 만들고 `test/windows-print-test.js` 실행 (통과해야 설치 파일을 만듦)
 - 출시: `package.json` 의 version 을 올려 main 에 push → GitHub Actions 가 설치 파일을 만들어 Releases(태그 desktop-v버전)에 올림

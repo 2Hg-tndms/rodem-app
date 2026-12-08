@@ -13,7 +13,36 @@ permissions:
   contents: write
 
 jobs:
+  # 프린터 없이 Windows 출력 경로 확인: 파일로 저장되는 가짜 "SEWOO Test" 프린터에 RAW 출력
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: 가짜 프린터 만들기
+        shell: powershell
+        run: |
+          Start-Service Spooler
+          New-Item -ItemType Directory -Force C:\rodem-test | Out-Null
+          Add-PrinterDriver -Name "Generic / Text Only"
+          Add-PrinterPort -Name "C:\rodem-test\out.prn"
+          Add-Printer -Name "SEWOO Test" -DriverName "Generic / Text Only" -PortName "C:\rodem-test\out.prn"
+          Get-Printer | Format-Table Name, DriverName, PortName -AutoSize
+      - name: 출력 테스트
+        run: node test/windows-print-test.js
+
   build:
+    needs: test
     runs-on: windows-latest
     defaults:
       run:

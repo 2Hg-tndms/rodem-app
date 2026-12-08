@@ -56,6 +56,91 @@
   /** 안내 창 */
   function say(msg) { return dialog(msg, [{ label: '확인', value: true, cls: 'primary' }]); }
 
+  /* ---------- 프린터 (관리자 앱에서만): 드라이버 확인 · 설치 안내 · 프린터 선택 · 테스트 출력 ---------- */
+  var NP = window.rodemNative && window.rodemNative.printer;
+  var $pm = document.createElement('div'); $pm.id = 'printer-modal'; document.body.appendChild($pm);
+  var PRN = { st: null, busy: false, open: false, autoShown: false, msg: '' };
+  function cleanErr(e) { return String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+  function checkPrinter(auto) {
+    if (!NP) return Promise.resolve(null);
+    PRN.busy = true; if (PRN.open) renderPrinter();
+    return NP.status().then(function (st) { PRN.st = st; }, function (e) { PRN.st = { ok: false, state: 'error', error: cleanErr(e), printers: [] }; })
+      .then(function () {
+        PRN.busy = false; renderTop(); if (PRN.open) renderPrinter();
+        // 드라이버가 없거나 프린터를 못 찾으면, 출력 담당 컴퓨터에서는 안내 창을 한 번 띄움
+        if (auto && !PRN.autoShown && S.printHere && PRN.st && !PRN.st.ok && PRN.st.state !== 'unsupported') { PRN.autoShown = true; openPrinter(); }
+        return PRN.st;
+      });
+  }
+  function prnChip() {
+    if (!NP) return '';
+    var st = PRN.st, cls = 'prn-chip', label;
+    if (!st) label = '프린터 확인 중…';
+    else if (st.ok) { cls += ' ok'; label = '프린터 연결됨'; }
+    else if (st.state === 'no-driver') { cls += ' bad'; label = '⚠ 프린터 드라이버 없음'; }
+    else if (st.state === 'no-printer') { cls += ' bad'; label = '⚠ 프린터 없음'; }
+    else { cls += ' bad'; label = '⚠ 프린터 확인 필요'; }
+    return '<button class="btn sm ' + cls + '" data-act="prnOpen" title="프린터 설정">' + label + '</button>';
+  }
+  function openPrinter() { PRN.open = true; PRN.msg = ''; renderPrinter(); }
+  function closePrinter() { PRN.open = false; $pm.innerHTML = ''; }
+  function prnSteps() {
+    return '<ol class="prn-steps">' +
+      '<li>아래 <b>세우테크 홈페이지 열기</b>를 눌러 <b>다운로드(자료실) → 드라이버</b>에서 <b>SEWOO TECH Lite Printer Driver</b>를 받아요.</li>' +
+      '<li>프린터를 USB로 연결하고 전원을 켜요.</li>' +
+      '<li>받은 파일을 실행해 설치해요. 기종은 <b>SLK-TS400</b>, 포트는 <b>USB</b>를 골라요.</li>' +
+      '<li>설치가 끝나면 아래 <b>다시 확인</b>을 눌러요.</li></ol>';
+  }
+  function renderPrinter() {
+    if (!PRN.open) return;
+    var st = PRN.st, h = '<div class="scrim prn-scrim" data-act="prnScrim"><div class="card dialog prn">' +
+      '<div class="dlg-eye">PRINTER</div><h3>프린터</h3>';
+    if (PRN.busy && !st) h += '<p class="prn-state">확인하는 중…</p>';
+    else if (!st) h += '';
+    else if (st.ok) {
+      h += '<p class="prn-state ok">● 출력 준비됨</p><div class="prn-info"><div><span>사용할 프린터</span><b>' + esc(st.printer) + '</b></div>' +
+        '<div><span>포트</span><b>' + esc(st.port || '-') + '</b></div>' +
+        (st.printerStatus && !/normal/i.test(st.printerStatus) ? '<div><span>상태</span><b>' + esc(st.printerStatus) + '</b></div>' : '') +
+        '<div><span>드라이버</span><b>' + (st.driverInstalled ? '설치됨' : '세우테크 드라이버는 확인 안 됨') + '</b></div></div>';
+    } else if (st.state === 'no-driver') {
+      h += '<p class="prn-state bad">⚠ 이 컴퓨터에 SEWOO 프린터 드라이버가 설치되어 있지 않아요</p>' +
+        '<p class="prn-desc">SEWOO 프린터는 드라이버가 있어야 출력돼요. 한 번만 설치하면 돼요.</p>' + prnSteps();
+    } else if (st.state === 'no-printer') {
+      h += '<p class="prn-state bad">⚠ 드라이버는 있지만 SEWOO 프린터를 찾지 못했어요</p>' +
+        '<p class="prn-desc">프린터의 USB 연결과 전원을 확인하고 다시 확인을 눌러 주세요. 그래도 없으면 드라이버 설치 프로그램을 다시 실행해 프린터를 추가해 주세요. 아래 목록에서 직접 골라도 돼요.</p>';
+    } else if (st.state === 'spooler') {
+      h += '<p class="prn-state bad">⚠ Windows 인쇄 기능(Print Spooler)이 꺼져 있어요</p><p class="prn-desc">컴퓨터를 다시 시작해 보세요.</p>';
+    } else {
+      h += '<p class="prn-state bad">⚠ 프린터를 확인하지 못했어요</p><p class="prn-desc">' + esc(st.error || '') + '</p>';
+    }
+    if (st && (st.printers || []).length) {
+      h += '<label class="prn-pick"><span>프린터 직접 고르기</span><select id="prn-select"' + (PRN.busy ? ' disabled' : '') + '>' +
+        '<option value="">자동 선택 (SEWOO 프린터 찾기)</option>' +
+        st.printers.map(function (p) {
+          return '<option value="' + esc(p.name) + '"' + (st.manual && st.printer === p.name ? ' selected' : '') + '>' + esc(p.name) + ' — ' + esc(p.port) + (p.sewoo ? ' (SEWOO)' : '') + '</option>';
+        }).join('') + '</select></label>';
+    }
+    if (PRN.msg) h += '<p class="prn-msg">' + esc(PRN.msg) + '</p>';
+    h += '<div class="foot">' +
+      (st && !st.ok && st.state !== 'spooler' ? '<button class="btn" data-act="prnDriver">세우테크 홈페이지 열기</button>' : '') +
+      '<button class="btn" data-act="prnRecheck"' + (PRN.busy ? ' disabled' : '') + '>' + (PRN.busy ? '확인 중…' : '다시 확인') + '</button>' +
+      (st && st.ok ? '<button class="btn" data-act="prnTest"' + (PRN.busy ? ' disabled' : '') + '>테스트 출력</button>' : '') +
+      '<button class="btn primary" data-act="prnClose">닫기</button></div></div></div>';
+    $pm.innerHTML = h;
+    var sel = document.getElementById('prn-select');
+    if (sel) sel.addEventListener('change', function () {
+      PRN.busy = true; PRN.msg = ''; renderPrinter();
+      NP.select(sel.value || null).then(function (r) { PRN.st = r; }, function (e) { PRN.msg = cleanErr(e); })
+        .then(function () { PRN.busy = false; renderTop(); renderPrinter(); });
+    });
+  }
+  function printFailed(msg) {
+    if (!NP) return say('출력 실패: 프린터 연결을 확인해 주세요.\n(브라우저에서는 노트북의 start.bat 프린트 서버가 켜져 있어야 해요)');
+    return dialog('출력하지 못했어요\n' + msg, [{ label: '닫기', value: false }, { label: '프린터 확인', value: true, cls: 'primary' }])
+      .then(function (go) { if (go) { openPrinter(); checkPrinter(); } });
+  }
+  if (NP) window.addEventListener('focus', function () { if (S.authed && !PRN.busy) checkPrinter(); });
+
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function menu() { return S.st && S.st.menu; }
 
@@ -100,6 +185,7 @@
     });
     $app.innerHTML = '<div class="empty">불러오는 중…</div>';
     poller.start();
+    checkPrinter(true);
   }
 
   /* =====================================================
@@ -113,12 +199,12 @@
     todo.forEach(function (o) { printed[o.id] = 1; });
     if (!S.autoPrint || !S.printHere) return;
     todo.reduce(function (p, o) {
-      return p.then(function () { return R.printOrder(o, 'ticket').catch(function () { toast(o.number + '번 자동출력 실패 — 프린터를 확인해 주세요'); }); });
+      return p.then(function () { return R.printOrder(o, 'ticket').catch(function (e) { toast(o.number + '번 자동출력 실패 — 프린터를 확인해 주세요'); if (NP) checkPrinter(); }); });
     }, Promise.resolve());
   }
   function reprint(o) {
     R.printOrder(o, 'both').then(function () { toast(o.number + '번 출력했어요'); })
-      .catch(function () { say('출력 실패: 프린터 연결을 확인해 주세요.\n(브라우저에서는 노트북의 start.bat 프린트 서버가 켜져 있어야 해요)'); });
+      .catch(function (e) { printFailed(cleanErr(e)); });
   }
 
   /* =====================================================
@@ -147,7 +233,7 @@
       h += '<div class="sub"><span class="meta">' +
         (o.manual ? '수동 설정 중 · ' + R.timeStr(o.until) + '에 자동으로 돌아가요 <button class="btn sm" data-act="clearOverride">지금 자동으로</button>'
           : '자동 운영 중 · 일요일 09:30~10:35, 13:00~13:40') + '</span>' +
-        '<span class="subtabs">' + bigTab('orders', '주문', S.sub) + bigTab('soldout', '품절' + soldCount(), S.sub) + '</span><span class="subright">' +
+        '<span class="subtabs">' + bigTab('orders', '주문', S.sub) + bigTab('soldout', '품절' + soldCount(), S.sub) + '</span><span class="subright">' + prnChip() +
         '<button class="btn sm ' + (S.autoPrint ? 'on' : '') + '" data-act="autoPrint">자동출력 ' + (S.autoPrint ? 'ON' : 'OFF') + '</button>' +
         '<button class="btn sm ' + (S.printHere ? 'on' : '') + '" data-act="printHere" title="프린터가 연결된 컴퓨터 한 대만 켜 두세요">이 컴퓨터에서 출력 ' + (S.printHere ? 'ON' : 'OFF') + '</button>' +
         '<button class="btn sm" data-act="resetNumber">번호 초기화</button></span></div>';
@@ -458,6 +544,7 @@
     var t = ev.target.closest('[data-act]'); if (!t) return;
     var a = t.dataset.act, v = t.dataset.v, d = S.draft;
     if (a === 'scrim') { if (ev.target === t) { S.edit = null; renderModal(); } return; }
+    if (a === 'prnScrim') { if (ev.target === t) closePrinter(); return; }
     switch (a) {
       case 'login': return doLogin();
       case 'logout': return logout();
@@ -481,6 +568,15 @@
         if (!await ask('주문번호를 1번부터 다시 시작할까요? (진행 중인 주문은 그대로예요)')) return;
         api.resetNumber().then(function () { toast('다음 주문부터 1번이에요'); }).catch(function (e) { say('실패: ' + e.message); }); return;
       case 'reprint': return reprint(findOrder(t.dataset.id));
+      case 'prnOpen': openPrinter(); return checkPrinter();
+      case 'prnClose': return closePrinter();
+      case 'prnRecheck': PRN.msg = ''; return checkPrinter();
+      case 'prnDriver': return NP.openDriverPage();
+      case 'prnTest':
+        PRN.busy = true; PRN.msg = ''; renderPrinter();
+        return NP.test().then(function () { PRN.msg = '테스트 종이를 보냈어요. 프린터에서 나오는지 확인해 주세요.'; },
+          function (e) { PRN.msg = '테스트 출력 실패: ' + cleanErr(e); return checkPrinter(); })
+          .then(function () { PRN.busy = false; renderPrinter(); });
       case 'editOrder': return openEdit('counter', findOrder(t.dataset.id));
       case 'toggleStatus': {
         var od = findOrder(t.dataset.id);

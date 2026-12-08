@@ -82,15 +82,22 @@ function createWindow() {
 // 화면 → 앱 (preload 에서 호출)
 ipcMain.on('rodem:boot-id', (e) => { e.returnValue = BOOT_ID; });
 ipcMain.on('rodem:version', (e) => { e.returnValue = app.getVersion(); });
-ipcMain.handle('rodem:print', async (e, payload) => {
-  try { if (new URL(e.senderFrame.url).origin !== ORIGIN) throw new Error('허용되지 않은 화면'); } catch (err) { throw new Error('허용되지 않은 화면'); }
-  if (process.platform !== 'win32' && !process.env.RODEM_PRINT_DIR) throw new Error('Windows 에서만 출력할 수 있어요');
-  return printer.print(payload);
-});
+function fromAdmin(e) {
+  let ok = false;
+  try { ok = new URL(e.senderFrame.url).origin === ORIGIN; } catch (_) {}
+  if (!ok) throw new Error('허용되지 않은 화면');
+}
+ipcMain.handle('rodem:print', (e, payload) => { fromAdmin(e); return printer.print(payload); });
+ipcMain.handle('rodem:printer-status', (e) => { fromAdmin(e); return printer.status(); });
+ipcMain.handle('rodem:printer-select', (e, name) => { fromAdmin(e); return printer.select(typeof name === 'string' ? name : null); });
+ipcMain.handle('rodem:printer-test', (e) => { fromAdmin(e); return printer.testPrint(); });
+ipcMain.handle('rodem:open-driver-page', (e) => { fromAdmin(e); return shell.openExternal(printer.SEWOO_DRIVER_PAGE); });
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
+  printer.useSettingsFile(path.join(app.getPath('userData'), 'printer.json'));
+  printer.useDllPath(path.join(app.getPath('userData'), 'RodemRaw-1.dll'));
   powerSaveBlocker.start('prevent-app-suspension'); // 운영 중 앱이 잠들지 않게 (화면 꺼짐은 허용)
   createWindow();
 });

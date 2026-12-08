@@ -182,3 +182,23 @@ table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-c
 .order .time { font-size: 16px; color: var(--text-small); }
 .order .flag { font-size: 15px; }
 .chip { font-size: 15px; }
+
+/* ---------- 프린터 (관리자 앱) ---------- */
+.prn-chip.ok { color: #1E7A45; }
+.prn-chip.bad { background: #B3261E; color: #fff; }
+.prn-scrim { z-index: 70; }
+.prn { width: min(640px, 100%); }
+.prn .dlg-eye { margin-bottom: 4px; }
+.prn-state { font-size: 20px; font-weight: 700; margin: 4px 0 10px; word-break: keep-all; }
+.prn-state.ok { color: #1E7A45; }
+.prn-state.bad { color: #B3261E; }
+.prn-desc { color: var(--mocha); font-size: 16px; line-height: 1.6; margin: 0 0 12px; word-break: keep-all; }
+.prn-steps { margin: 6px 0 16px; padding-left: 24px; font-size: 17px; line-height: 1.7; word-break: keep-all; }
+.prn-steps li { margin-bottom: 6px; }
+.prn-info { display: flex; flex-direction: column; gap: 8px; background: var(--surface-1, #f6f2ee); border-radius: 14px; padding: 14px 18px; margin-bottom: 14px; }
+.prn-info div { display: flex; gap: 14px; font-size: 16px; }
+.prn-info span { width: 96px; flex: none; color: var(--mocha); }
+.prn-pick { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; font-size: 15px; color: var(--mocha); }
+.prn-pick select { height: 44px; font-size: 16px; border-radius: 10px; padding: 0 10px; border: 1px solid var(--ink-10, #ddd); background: #fff; color: var(--ink, #222); }
+.prn-msg { font-size: 16px; font-weight: 600; margin: 12px 0 0; word-break: keep-all; }
+.prn .foot { flex-wrap: wrap; }

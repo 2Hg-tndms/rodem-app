@@ -1,15 +1,12 @@
 // RODEM 관리자 앱 — 영수증 출력 (기존 print-server/server.js 이식)
-// 화면에서 window.rodemNative.print(payload) → 여기서 ESC/POS 로 만들어 공유 프린터로 보냄.
+// 화면에서 window.rodemNative.print(payload) → 여기서 ESC/POS 로 만들어 설치된 프린터로 바로(RAW) 보냄.
 // payload 형식은 기존 프린트 서버 /print 와 같음:
 //   { mode: 'ticket'|'receipt'|'both', orderNumber, bell, name, items:[{name, quantity, price, options}], total, cash, coupon }
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const iconv = require('iconv-lite');
-
-// Windows 에서 프린터를 "공유"할 때 지정한 이름 (기존과 동일)
-const PRINTER_SHARE_NAME = 'SEWOO';
 
 const ESC = 0x1b;
 const GS = 0x1d;
@@ -118,34 +115,204 @@ function buildJobs(order) {
   return [buildOrderTicket(order), buildCustomerReceipt(order)];
 }
 
-function sendToPrinter(buffer) {
-  // 개발 확인용: RODEM_PRINT_DIR 가 있으면 프린터 대신 그 폴더에 .prn 파일로 저장
-  if (process.env.RODEM_PRINT_DIR) {
-    const f = path.join(process.env.RODEM_PRINT_DIR, `ticket_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.prn`);
-    return fs.promises.writeFile(f, buffer);
-  }
+/* =====================================================
+ * Windows 프린터 찾기 · 드라이버 확인 · RAW 출력
+ * - 공유 설정 없이, 설치된 프린터에 영수증 명령을 그대로(RAW) 보냄
+ * - PowerShell 로 Windows 에 물어봄 (관리자 권한 필요 없음)
+ * ===================================================== */
+const SEWOO_DRIVER_PAGE = 'https://www.miniprinter.com';
+const SEWOO_NAME = /sewoo|slk|lk-t|thermal receipt/i;
+const SEWOO_FILE = /lknew4|sewoo|slk/i;   // 세우테크 드라이버 파일 이름 (LKNEW4.GPD 등)
+const SEWOO_MONITOR = /swpos/i;           // 세우테크 전용 USB 포트 (SWPOS Port Monitor)
+
+function runPS(script, env, timeout) {
   return new Promise((resolve, reject) => {
-    const tmp = path.join(os.tmpdir(), `rodem_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.prn`);
-    fs.writeFile(tmp, buffer, (err) => {
-      if (err) return reject(err);
-      const cmd = `copy /b "${tmp}" "\\\\localhost\\${PRINTER_SHARE_NAME}"`;
-      exec(cmd, { windowsHide: true, timeout: 20000 }, (e) => {
-        fs.unlink(tmp, () => {});
-        if (e) return reject(new Error('프린터(' + PRINTER_SHARE_NAME + ')로 보내지 못했어요'));
-        resolve();
+    const full = "$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + script;
+    const enc = Buffer.from(full, 'utf16le').toString('base64');
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc],
+      { windowsHide: true, timeout: timeout || 30000, env: Object.assign({}, process.env, env || {}), maxBuffer: 8 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) return reject(new Error(String(stderr || err.message).trim().split('\n')[0] || 'PowerShell 실패'));
+        resolve(String(stdout).trim());
       });
-    });
   });
+}
+
+const PS_STATUS = `
+$ErrorActionPreference='SilentlyContinue'
+$sp = [string](Get-Service -Name Spooler).Status
+$p = @(Get-Printer | ForEach-Object { [pscustomobject]@{ name=$_.Name; driver=$_.DriverName; port=$_.PortName; status=[string]$_.PrinterStatus; shared=[bool]$_.Shared; share=$_.ShareName } })
+$d = @(Get-PrinterDriver | ForEach-Object { [pscustomobject]@{ name=$_.Name; files=(@($_.DataFile,$_.DriverPath,$_.ConfigFile) -join ' ') } })
+$m = @(Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print\\Monitors' | ForEach-Object { $_.PSChildName })
+[pscustomobject]@{ spooler=$sp; printers=$p; drivers=$d; monitors=$m } | ConvertTo-Json -Depth 4 -Compress
+`;
+
+/** Windows 에서 받은 정보로 상태 정리 (테스트하기 쉽게 따로 분리) */
+function analyze(raw, selected) {
+  const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  const printers = arr(raw.printers).filter((p) => p && p.name);
+  const drivers = arr(raw.drivers).filter(Boolean);
+  const monitors = arr(raw.monitors).map(String);
+  const sewooDrivers = new Set(drivers.filter((d) => SEWOO_NAME.test(d.name || '') || SEWOO_FILE.test(d.files || '')).map((d) => d.name));
+  const monitor = monitors.some((m) => SEWOO_MONITOR.test(m));
+  const list = printers.map((p) => {
+    const sewoo = sewooDrivers.has(p.driver) || SEWOO_NAME.test(p.name) || /^usbpos/i.test(p.port || '');
+    let score = 0;
+    if (sewoo) score += 10;
+    if (/^usb/i.test(p.port || '')) score += 3;          // USB001 · USBPOS0
+    if (/offline|error/i.test(p.status || '')) score -= 1;
+    return { name: p.name, driver: p.driver || '', port: p.port || '', status: p.status || '', sewoo, score };
+  });
+  const candidates = list.filter((p) => p.sewoo).sort((a, b) => b.score - a.score);
+  const chosen = (selected && list.find((p) => p.name === selected)) || candidates[0] || null;
+  const driverInstalled = monitor || sewooDrivers.size > 0;
+  let state = 'ready';
+  if (!/running/i.test(raw.spooler || 'Running')) state = 'spooler';
+  else if (!chosen) state = driverInstalled ? 'no-printer' : 'no-driver';
+  return {
+    ok: state === 'ready', state, driverInstalled, monitor,
+    printer: chosen ? chosen.name : null, port: chosen ? chosen.port : null, printerStatus: chosen ? chosen.status : null,
+    manual: !!(selected && chosen && chosen.name === selected),
+    printers: list.map(({ score, ...p }) => p),
+    driverPage: SEWOO_DRIVER_PAGE
+  };
+}
+
+let settings = { printer: null };
+let settingsFile = null;
+function useSettingsFile(file) {
+  settingsFile = file;
+  try { settings = Object.assign(settings, JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (e) {}
+}
+function saveSettings() { if (settingsFile) try { fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2)); } catch (e) {} }
+
+let lastStatus = null;
+async function status() {
+  if (process.env.RODEM_FAKE_PRINTERS) {   // 개발 확인용: 가짜 Windows 프린터 정보(JSON 파일)로 화면 확인
+    lastStatus = analyze(JSON.parse(fs.readFileSync(process.env.RODEM_FAKE_PRINTERS, 'utf8')), settings.printer);
+    return lastStatus;
+  }
+  if (process.env.RODEM_PRINT_DIR) {   // 개발 확인용
+    lastStatus = { ok: true, state: 'ready', driverInstalled: true, monitor: false, printer: '파일로 저장 (' + process.env.RODEM_PRINT_DIR + ')', port: 'FILE', printerStatus: 'Normal', manual: false, printers: [], driverPage: SEWOO_DRIVER_PAGE, dev: true };
+    return lastStatus;
+  }
+  if (process.platform !== 'win32') return { ok: false, state: 'unsupported', printers: [], driverPage: SEWOO_DRIVER_PAGE };
+  const out = await runPS(PS_STATUS);
+  lastStatus = analyze(JSON.parse(out || '{}'), settings.printer);
+  return lastStatus;
+}
+async function select(name) {
+  settings.printer = name || null; saveSettings();
+  return status();
+}
+
+// RAW 출력 도우미 (winspool). 한 번 컴파일한 DLL 은 저장해 두고 다시 씀
+const RAW_CS = `
+using System; using System.Runtime.InteropServices;
+public static class RodemRaw {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  public class DOCINFO { public string pDocName; public string pOutputFile; public string pDataType; }
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern int StartDocPrinter(IntPtr h, int level, [In] DOCINFO di);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool EndDocPrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool StartPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool EndPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool WritePrinter(IntPtr h, byte[] b, int c, out int w);
+  public static void Send(string printer, string doc, byte[] data) {
+    IntPtr h;
+    if (!OpenPrinter(printer, out h, IntPtr.Zero)) throw new Exception("OpenPrinter " + Marshal.GetLastWin32Error());
+    try {
+      DOCINFO di = new DOCINFO(); di.pDocName = doc; di.pDataType = "RAW";
+      if (StartDocPrinter(h, 1, di) == 0) throw new Exception("StartDocPrinter " + Marshal.GetLastWin32Error());
+      try {
+        StartPagePrinter(h);
+        int w; if (!WritePrinter(h, data, data.Length, out w) || w != data.Length) throw new Exception("WritePrinter " + Marshal.GetLastWin32Error());
+        EndPagePrinter(h);
+      } finally { EndDocPrinter(h); }
+    } finally { ClosePrinter(h); }
+  }
+}`;
+const PS_PRINT = `
+$ErrorActionPreference='Stop'
+$dll = $env:RODEM_DLL
+if ($dll -and (Test-Path $dll)) { Add-Type -Path $dll }
+elseif ($dll) { Add-Type -TypeDefinition $env:RODEM_CS -OutputAssembly $dll; Add-Type -Path $dll }
+else { Add-Type -TypeDefinition $env:RODEM_CS }
+foreach ($f in ($env:RODEM_FILES -split '\\|')) { [RodemRaw]::Send($env:RODEM_PRINTER, 'RODEM', [IO.File]::ReadAllBytes($f)) }
+'OK'
+`;
+let dllPath = null;
+function useDllPath(p) { dllPath = p; }
+
+async function sendRaw(printerName, buffers) {
+  if (process.env.RODEM_PRINT_DIR) {   // 개발 확인용: 프린터 대신 파일로
+    for (const b of buffers) {
+      const f = path.join(process.env.RODEM_PRINT_DIR, `ticket_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.prn`);
+      await fs.promises.writeFile(f, b);
+    }
+    return;
+  }
+  if (process.platform !== 'win32') throw new Error('Windows 에서만 출력할 수 있어요');
+  const files = buffers.map((b, i) => {
+    const f = path.join(os.tmpdir(), `rodem_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}.prn`);
+    fs.writeFileSync(f, b); return f;
+  });
+  try {
+    await runPS(PS_PRINT, { RODEM_PRINTER: printerName, RODEM_FILES: files.join('|'), RODEM_CS: RAW_CS, RODEM_DLL: dllPath || '' }, 60000);
+  } catch (e) {
+    if (dllPath) try { fs.unlinkSync(dllPath); } catch (_) {}   // 다음엔 새로 만들기
+    throw new Error('프린터(' + printerName + ')로 보내지 못했어요: ' + e.message);
+  } finally {
+    files.forEach((f) => fs.unlink(f, () => {}));
+  }
+}
+
+async function targetPrinter() {
+  let st = lastStatus;
+  if (!st || !st.ok) st = await status();
+  if (!st.ok) {
+    if (st.state === 'no-driver') throw new Error('프린터 드라이버가 설치되지 않았어요');
+    if (st.state === 'no-printer') throw new Error('연결된 SEWOO 프린터를 찾지 못했어요');
+    if (st.state === 'spooler') throw new Error('Windows 인쇄 기능(Print Spooler)이 꺼져 있어요');
+    throw new Error('출력할 수 없어요');
+  }
+  return st.printer;
 }
 
 // 한 번에 하나씩 순서대로 (자동출력·재출력이 겹쳐도 종이가 섞이지 않게)
 let queue = Promise.resolve();
+function enqueue(fn) { const run = queue.then(fn); queue = run.catch(() => {}); return run; }
+
 function print(order) {
   if (!order || typeof order !== 'object') return Promise.reject(new Error('주문 정보가 없어요'));
   const jobs = buildJobs(order);
-  const run = queue.then(async () => { for (const b of jobs) await sendToPrinter(b); return { success: true }; });
-  queue = run.catch(() => {});
-  return run;
+  return enqueue(async () => {
+    const name = await targetPrinter();
+    try { await sendRaw(name, jobs); }
+    catch (e) { lastStatus = null; throw e; }   // 다음 출력 때 프린터를 다시 찾음
+    return { success: true, printer: name };
+  });
 }
 
-module.exports = { print, buildJobs, buildOrderTicket, buildCustomerReceipt, PRINTER_SHARE_NAME };
+function buildTestPage() {
+  const c = [];
+  init(c);
+  align(c, 1);
+  size(c, SIZE_DWDH); text(c, 'RODEM\n');
+  size(c, SIZE_NORMAL); text(c, '프린터 연결 테스트\n'); text(c, LINE);
+  align(c, 0);
+  text(c, `시간  ${nowStr()}\n`);
+  text(c, '한글 English 1234567890\n');
+  size(c, SIZE_DH); text(c, '세로 2배 글씨\n');
+  size(c, SIZE_DWDH); text(c, '2배 글씨\n');
+  size(c, SIZE_NORMAL); text(c, LINE);
+  align(c, 1); text(c, '이 종이가 나오면 정상이에요\n');
+  cut(c);
+  return Buffer.concat(c);
+}
+function testPrint() {
+  return enqueue(async () => { const name = await targetPrinter(); await sendRaw(name, [buildTestPage()]); return { success: true, printer: name }; });
+}
+
+module.exports = { print, testPrint, status, select, analyze, useSettingsFile, useDllPath, buildJobs, buildOrderTicket, buildCustomerReceipt, buildTestPage, SEWOO_DRIVER_PAGE };
