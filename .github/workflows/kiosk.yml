@@ -25,7 +25,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: kiosk-app/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -54,12 +54,18 @@ jobs:
           KIOSK_KEY_PASSWORD: ${{ secrets.KIOSK_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          if ! ./gradlew assembleRelease --no-daemon > "$RUNNER_TEMP/build.log" 2>&1; then
+            tail -60 "$RUNNER_TEMP/build.log"
+            msg=$(grep -E "error:|What went wrong|FAILURE|Could not|^e: |> " -A4 "$RUNNER_TEMP/build.log" | head -45 | sed -e 's/%/%25/g' -e 's/\r//g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=APK 빌드 실패::$msg"
+            exit 1
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/RODEM-KIOSK-${{ steps.v.outputs.version }}.apk"
       - name: APK 확인 (서명·패키지·버전)
         working-directory: ${{ github.workspace }}
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          trap 'echo "::error title=APK 확인 실패::$(cat cert.txt badging.txt 2>/dev/null | head -20 | sed ":a;N;\$!ba;s/\n/%0A/g")"' ERR
           "$BT/apksigner" verify --print-certs "RODEM-KIOSK-${{ steps.v.outputs.version }}.apk" | tee cert.txt
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then grep -q "CN=RODEM KIOSK" cert.txt; fi
           "$BT/aapt2" dump badging "RODEM-KIOSK-${{ steps.v.outputs.version }}.apk" | head -5 | tee badging.txt
