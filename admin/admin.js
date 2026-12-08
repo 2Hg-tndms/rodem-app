@@ -86,7 +86,7 @@
   function closePrinter() { PRN.open = false; $pm.innerHTML = ''; }
   function prnSteps() {
     return '<ol class="prn-steps">' +
-      '<li>아래 <b>세우테크 홈페이지 열기</b>를 눌러 <b>다운로드(자료실) → 드라이버</b>에서 <b>SEWOO TECH Lite Printer Driver</b>를 받아요.</li>' +
+      '<li>아래 <b>세우테크 홈페이지 열기</b>를 눌러(주소: www.miniprinter.com) <b>다운로드(자료실) → 드라이버</b>에서 <b>SEWOO TECH Lite Printer Driver</b>를 받아요.</li>' +
       '<li>프린터를 USB로 연결하고 전원을 켜요.</li>' +
       '<li>받은 파일을 실행해 설치해요. 기종은 <b>SLK-TS400</b>, 포트는 <b>USB</b>를 골라요.</li>' +
       '<li>설치가 끝나면 아래 <b>다시 확인</b>을 눌러요.</li></ol>';
@@ -571,7 +571,11 @@
       case 'prnOpen': openPrinter(); return checkPrinter();
       case 'prnClose': return closePrinter();
       case 'prnRecheck': PRN.msg = ''; return checkPrinter();
-      case 'prnDriver': return NP.openDriverPage();
+      case 'prnDriver':
+        return window.rodemNative.openDriverPage()
+          .then(function () { PRN.msg = '인터넷 창에서 세우테크 홈페이지를 열었어요. 안 보이면 아래 작업 표시줄을 확인해 주세요.'; },
+            function () { PRN.msg = '홈페이지를 열지 못했어요. 인터넷 창에 www.miniprinter.com 을 직접 입력해 주세요.'; })
+          .then(renderPrinter);
       case 'prnTest':
         PRN.busy = true; PRN.msg = ''; renderPrinter();
         return NP.test().then(function () { PRN.msg = '테스트 종이를 보냈어요. 프린터에서 나오는지 확인해 주세요.'; },
