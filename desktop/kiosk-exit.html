@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>키오스크 관리</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;height:100%}
+  body{background:#F3ECE2;color:#3b2a1e;font-family:'Malgun Gothic',sans-serif;padding:26px 30px;border:2px solid #3b2a1e;user-select:none}
+  .eye{font-size:12px;letter-spacing:4px;color:#8a7666;font-weight:700}
+  h1{font-size:24px;margin:6px 0 18px}
+  input{width:100%;height:50px;font-size:20px;padding:0 16px;border:1.5px solid #c9b9a6;border-radius:12px;background:#fff}
+  input:focus{outline:none;border-color:#3b2a1e}
+  .err{color:#B3261E;font-size:14px;min-height:20px;margin:8px 0 6px;font-weight:700}
+  .btns{display:flex;flex-direction:column;gap:9px}
+  button{height:46px;font-size:16px;font-weight:700;border-radius:999px;border:1.5px solid #3b2a1e;background:#fff;color:#3b2a1e;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.18)}
+  button.main{background:#D46A4F;border-color:#D46A4F;color:#fff}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:9px} .row button{flex:1}
+  .ver{position:absolute;right:16px;bottom:10px;font-size:11px;color:#a08c7a}
+</style></head>
+<body>
+  <div class="eye">RODEM KIOSK</div>
+  <h1>키오스크 관리</h1>
+  <input id="pw" type="password" placeholder="관리자 비밀번호" autofocus>
+  <div class="err" id="err"></div>
+  <div class="btns">
+    <button class="main" data-a="quit">키오스크 끄기</button>
+    <button data-a="reload">화면 새로고침</button>
+    <button data-a="autostart" id="auto">컴퓨터 켤 때 자동 실행: 확인 중…</button>
+    <button data-a="update" id="upd" style="display:none">새 버전 설치하고 다시 시작</button>
+    <button data-a="cancel">닫기</button>
+  </div>
+  <div class="ver" id="ver"></div>
+<script>
+  var auto = false, busy = false;
+  function show(i){
+    auto = !!i.autoStart;
+    document.getElementById('auto').textContent = '컴퓨터 켤 때 자동 실행: ' + (auto ? '켜짐 → 끄기' : '꺼짐 → 켜기');
+    document.getElementById('ver').textContent = 'v' + i.version + (i.update && i.update.state === 'ready' ? ' · 새 버전 ' + i.update.version + ' 준비됨' : '');
+    document.getElementById('upd').style.display = i.update && i.update.state === 'ready' ? '' : 'none';
+  }
+  kioskExit.info().then(show);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') kioskExit.close(); if (e.key === 'Enter') run('quit'); });
+  document.querySelectorAll('button').forEach(function(b){ b.addEventListener('click', function(){ run(b.dataset.a); }); });
+  function run(a){
+    if (a === 'cancel') return kioskExit.close();
+    if (busy) return;
+    var pw = document.getElementById('pw').value, err = document.getElementById('err');
+    if (!pw) { err.textContent = '비밀번호를 입력해 주세요'; document.getElementById('pw').focus(); return; }
+    var action = a === 'autostart' ? (auto ? 'autostart-off' : 'autostart-on') : a;
+    busy = true; err.textContent = '확인 중…';
+    kioskExit.run(pw, action).then(function(r){
+      busy = false;
+      if (!r.ok) { err.textContent = r.error || '할 수 없어요'; return; }
+      err.textContent = '';
+      if (action.indexOf('autostart') === 0) { kioskExit.info().then(show); err.style.color = '#1E7A45'; err.textContent = '바꿨어요'; }
+    });
+  }
+</script>
+</body></html>

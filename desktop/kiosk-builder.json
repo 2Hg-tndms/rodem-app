@@ -1,0 +1,44 @@
+{
+  "appId": "cafe.rodem.kioskpc",
+  "productName": "RODEM KIOSK",
+  "copyright": "RODEM CAFE",
+  "extraMetadata": {
+    "name": "rodem-kiosk-pc",
+    "productName": "RODEM KIOSK",
+    "description": "로뎀카페 키오스크 (PC)",
+    "main": "kiosk-main.js"
+  },
+  "directories": {
+    "output": "dist-kiosk",
+    "buildResources": "build"
+  },
+  "files": [
+    "kiosk-main.js",
+    "kiosk-exit.html",
+    "kiosk-exit-preload.js",
+    "updater.js",
+    "build/kiosk-icon.png",
+    "package.json"
+  ],
+  "win": {
+    "target": "nsis",
+    "icon": "build/kiosk-icon.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": false,
+    "createDesktopShortcut": "always",
+    "createStartMenuShortcut": true,
+    "shortcutName": "RODEM KIOSK",
+    "uninstallDisplayName": "RODEM KIOSK",
+    "artifactName": "RODEM-KIOSK-Setup-${version}.${ext}"
+  },
+  "publish": [
+    {
+      "provider": "generic",
+      "url": "https://github.com/2Hg-tndms/rodem-app/releases/download/kioskpc-latest",
+      "channel": "latest"
+    }
+  ]
+}

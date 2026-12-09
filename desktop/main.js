@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const printer = require('./printer');
 const backup = require('./backup');
+const updater = require('./updater');
 
 const ADMIN_URL = process.env.RODEM_URL || 'https://rodem-app.vercel.app/admin/';
 const ORIGIN = new URL(ADMIN_URL).origin;
@@ -96,6 +97,9 @@ ipcMain.handle('rodem:printer-test', (e) => { fromAdmin(e); return printer.testP
 ipcMain.handle('rodem:backup-save', (e, data) => { fromAdmin(e); return backup.save(data); });
 ipcMain.handle('rodem:backup-info', (e) => { fromAdmin(e); return backup.info(); });
 ipcMain.handle('rodem:backup-open', async (e) => { fromAdmin(e); backup.info(); const err = await shell.openPath(backup.info().dir); if (err) throw new Error(err); return true; });
+ipcMain.handle('rodem:update-status', (e) => { fromAdmin(e); return updater.getStatus(); });
+ipcMain.handle('rodem:update-check', (e) => { fromAdmin(e); return updater.check(); });
+ipcMain.handle('rodem:update-install', (e) => { fromAdmin(e); return updater.install(false); });
 ipcMain.handle('rodem:open-driver-page', (e) => { fromAdmin(e); return shell.openExternal(printer.SEWOO_DRIVER_PAGE); });
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -106,6 +110,8 @@ app.whenReady().then(() => {
   backup.useDir(path.join(app.getPath('userData'), 'backup'));
   powerSaveBlocker.start('prevent-app-suspension'); // 운영 중 앱이 잠들지 않게 (화면 꺼짐은 허용)
   createWindow();
+  updater.onStatus((st) => { if (win && !win.isDestroyed()) win.webContents.send('rodem:update-status', st); });
+  updater.start();
 });
 
 app.on('window-all-closed', () => app.quit());

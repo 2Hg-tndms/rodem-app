@@ -75,6 +75,27 @@
         return PRN.st;
       });
   }
+  /* ---------- 앱 자동 업데이트 (관리자 앱 v1.4~) ---------- */
+  var NU = window.rodemNative && window.rodemNative.update;
+  var UPD = null;
+  if (NU) {
+    NU.status().then(function (st) { UPD = st; renderTop(); }, function () {});
+    NU.onStatus(function (st) { var was = UPD && UPD.state; UPD = st; if (was !== st.state) renderTop(); });
+  }
+  function updChip() {
+    if (!UPD || UPD.state !== 'ready') return '';
+    return '<button class="btn sm upd-chip" data-act="updInstall" title="새 버전으로 업데이트">새 버전 ' + esc(UPD.version) + ' 준비됨</button>';
+  }
+  async function updInstall() {
+    if (!UPD || UPD.state !== 'ready') return;
+    if (!await ask('RODEM ' + UPD.version + ' 으로 업데이트할까요?\n앱이 잠깐 꺼졌다가 다시 켜져요 (10초쯤)\n지금 안 해도 다음에 앱을 끌 때 저절로 설치돼요')) return;
+    NU.install();
+  }
+  if (window.rodemNative && window.rodemNative.version) {
+    var $ver = document.createElement('div'); $ver.className = 'app-ver'; $ver.textContent = 'RODEM v' + window.rodemNative.version;
+    document.body.appendChild($ver);
+  }
+
   function prnChip() {
     if (!NP) return '';
     var st = PRN.st, cls = 'prn-chip', label;
@@ -242,7 +263,7 @@
       h += '<div class="sub"><span class="meta">' +
         (o.manual ? '수동 설정 중 · ' + R.timeStr(o.until) + '에 자동으로 돌아가요 <button class="btn sm" data-act="clearOverride">지금 자동으로</button>'
           : '자동 운영 중 · 일요일 09:30~10:35, 13:00~13:40') + '</span>' +
-        '<span class="subtabs">' + bigTab('orders', '주문', S.sub) + bigTab('soldout', '품절' + soldCount(), S.sub) + '</span><span class="subright">' + prnChip() +
+        '<span class="subtabs">' + bigTab('orders', '주문', S.sub) + bigTab('soldout', '품절' + soldCount(), S.sub) + '</span><span class="subright">' + updChip() + prnChip() +
         '<button class="btn sm ' + (S.autoPrint ? 'on' : '') + '" data-act="autoPrint">자동출력 ' + (S.autoPrint ? 'ON' : 'OFF') + '</button>' +
         '<button class="btn sm ' + (S.printHere ? 'on' : '') + '" data-act="printHere" title="프린터가 연결된 컴퓨터 한 대만 켜 두세요">이 컴퓨터에서 출력 ' + (S.printHere ? 'ON' : 'OFF') + '</button>' +
         '<button class="btn sm" data-act="resetNumber">번호 초기화</button></span></div>';
@@ -821,6 +842,7 @@
       case 'rcDefault':
         if (!await ask('주문증·영수증 설정을 처음 기본값으로 바꿀까요?\n저장을 눌러야 실제로 적용돼요')) return;
         S.rc = RC.normalize(null); rcMark(); return rerenderReceipt();
+      case 'updInstall': return updInstall();
       case 'prnOpen': openPrinter(); return checkPrinter();
       case 'prnClose': return closePrinter();
       case 'prnRecheck': PRN.msg = ''; return checkPrinter();

@@ -17,5 +17,11 @@ contextBridge.exposeInMainWorld('rodemNative', {
     info: () => ipcRenderer.invoke('rodem:backup-info'),
     openFolder: () => ipcRenderer.invoke('rodem:backup-open')
   },
+  update: {                                                       // v1.4~ 자동 업데이트
+    status: () => ipcRenderer.invoke('rodem:update-status'),
+    check: () => ipcRenderer.invoke('rodem:update-check'),
+    install: () => ipcRenderer.invoke('rodem:update-install'),
+    onStatus: (fn) => { const h = (e, st) => fn(st); ipcRenderer.on('rodem:update-status', h); return () => ipcRenderer.removeListener('rodem:update-status', h); }
+  },
   openDriverPage: () => ipcRenderer.invoke('rodem:open-driver-page')
 });

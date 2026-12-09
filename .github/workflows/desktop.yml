@@ -1,5 +1,5 @@
 # 관리자 앱 RODEM (Windows 설치 파일) 빌드
-# main 에서 desktop/ 이 바뀌면 → 설치 파일을 만들어 GitHub Releases 에 올림
+# main 에서 desktop/ 이 바뀌면 → 관리자 앱 + PC 키오스크 설치 파일을 만들어 GitHub Releases 에 올림 (+ 자동 업데이트 파일)
 # 새 버전을 낼 때는 desktop/package.json 의 version 을 올리기 (릴리스 태그 = desktop-v버전)
 name: RODEM 관리자 앱 빌드
 
@@ -59,23 +59,69 @@ jobs:
         id: v
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - run: npm run dist
+      - name: 관리자 앱 RODEM 만들기
+        run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: PC 키오스크 RODEM KIOSK 만들기
+        run: npm run dist:kiosk
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: 업데이트 설정 확인
+        shell: bash
+        run: |
+          set -e
+          cat dist/win-unpacked/resources/app-update.yml
+          grep -q "releases/download/admin-latest" dist/win-unpacked/resources/app-update.yml
+          cat dist-kiosk/win-unpacked/resources/app-update.yml
+          grep -q "releases/download/kioskpc-latest" dist-kiosk/win-unpacked/resources/app-update.yml
+          grep -q "RODEM-Setup-${{ steps.v.outputs.version }}.exe" dist/latest.yml
+          grep -q "RODEM-KIOSK-Setup-${{ steps.v.outputs.version }}.exe" dist-kiosk/latest.yml
+          ls dist dist-kiosk
       - uses: actions/upload-artifact@v4
         with:
           name: RODEM-Setup
-          path: desktop/dist/*.exe
-      - name: Releases 에 올리기
+          path: |
+            desktop/dist/*.exe
+            desktop/dist-kiosk/*.exe
+      - name: Releases 에 올리기 (설치 파일)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: desktop-v${{ steps.v.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: RODEM ${{ steps.v.outputs.version }}
+          name: RODEM ${{ steps.v.outputs.version }} (관리자 앱 · PC 키오스크)
           make_latest: true
           overwrite_files: true
-          files: desktop/dist/*.exe
+          files: |
+            desktop/dist/RODEM-Setup-*.exe
+            desktop/dist-kiosk/RODEM-KIOSK-Setup-*.exe
           body: |
-            로뎀카페 관리자 앱 RODEM 설치 파일입니다.
-            아래 RODEM-Setup-*.exe 를 받아 실행하세요.
-            ("Windows의 PC 보호" 창이 뜨면 → 추가 정보 → 실행)
+            로뎀카페 Windows 앱 설치 파일입니다. ("Windows의 PC 보호" 창이 뜨면 → 추가 정보 → 실행)
+            - **RODEM-Setup-*.exe** : 관리자 앱 (카운터 · 매출 · 편집 · 영수증, 영수증 출력)
+            - **RODEM-KIOSK-Setup-*.exe** : PC 키오스크 (손님 주문 화면 전체 화면. 끄기: Ctrl + Shift + Q → 관리자 비밀번호)
+            v1.4.0 부터는 새 버전이 나오면 자동으로 업데이트돼요.
+      # 자동 업데이트용 고정 릴리스 (앱이 여기의 latest.yml 을 확인함) — 매번 덮어씀
+      - name: 자동 업데이트 파일 (관리자 앱)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: admin-latest
+          name: 자동 업데이트용 (관리자 앱) — 직접 받지 마세요
+          make_latest: false
+          overwrite_files: true
+          files: |
+            desktop/dist/latest.yml
+            desktop/dist/RODEM-Setup-*.exe
+            desktop/dist/RODEM-Setup-*.exe.blockmap
+          body: 관리자 앱이 자동 업데이트에 쓰는 파일이에요. 설치 파일은 desktop-v 로 시작하는 릴리스에서 받으세요.
+      - name: 자동 업데이트 파일 (PC 키오스크)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kioskpc-latest
+          name: 자동 업데이트용 (PC 키오스크) — 직접 받지 마세요
+          make_latest: false
+          overwrite_files: true
+          files: |
+            desktop/dist-kiosk/latest.yml
+            desktop/dist-kiosk/RODEM-KIOSK-Setup-*.exe
+            desktop/dist-kiosk/RODEM-KIOSK-Setup-*.exe.blockmap
+          body: PC 키오스크가 자동 업데이트에 쓰는 파일이에요. 설치 파일은 desktop-v 로 시작하는 릴리스에서 받으세요.
