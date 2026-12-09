@@ -114,16 +114,18 @@
   }
 
   /* ---------- 상태 확인(폴링) ----------
-   * 영업중이거나 운영시간이면 4초마다, 아니면 5분마다 서버를 확인합니다.
-   * 바뀐 게 없으면 서버는 Redis 명령 1회만 씁니다. 수동 오픈/마감이 끝나는 시각에는 바로 다시 확인합니다. */
-  var FAST = 4000, SLOW = 5 * 60 * 1000;
+   * 영업중이거나 운영시간이면 4초마다 서버를 확인합니다.
+   * 마감 중에는 일요일 8~15시(한국)에 15초마다, 그 밖에는 1분마다 확인합니다 → 관리자가 직접 '영업중'을 눌러도 키오스크가 금방 열림.
+   * 바뀐 게 없으면 서버는 Redis 명령 1회만 씁니다(무료 한도 월 50만 회). 운영시간 시작·수동 설정이 끝나는 시각에는 바로 다시 확인합니다. */
+  var FAST = 4000, SUNDAY = 15 * 1000, SLOW = 60 * 1000;
+  function sundayDaytime(ts) { var p = kstParts(ts); return p.day === 0 && p.min >= 8 * 60 && p.min < 15 * 60; }
   function createPoller(opts) {
     var st = { ver: null, open: null, soldout: null, menu: null, receipt: null, orders: [], schedule: null, now: 0 };
     var timer = null, stopped = false, busy = false, offset = 0;
     function interval() {
       var now = Date.now() + offset;
       if ((st.open && st.open.isOpen) || inSchedule(st.schedule, now)) return FAST;
-      var wait = SLOW;
+      var wait = sundayDaytime(now) ? SUNDAY : SLOW;
       if (st.open && st.open.until) wait = Math.min(wait, Math.max(1000, st.open.until - now + 1500));
       return wait;
     }

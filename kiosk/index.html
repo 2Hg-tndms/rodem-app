@@ -292,7 +292,7 @@ class Component extends DCLogic {
   };
 
   /* ---------- 메뉴 도우미 (서버 메뉴 기준) ---------- */
-  M(){ return this.state.menu || { categories: [], shotCats: [], shotPrice: 500, bellMax: 10, account: {}, doneReturnSec: 20 }; }
+  M(){ return this.state.menu || { categories: [], shotCats: [], shotPrice: 500, bellMax: 10, account: {}, doneReturnSec: 5 }; }
   SO(){ return this.state.soldout || { items: {}, temps: {}, ingredients: {} }; }
   itemById(id){ return this.RD.allItems(this.M()).find(i => i.id === id); }
   tempBlocked(t){ return !!(t && this.SO().temps[t]); }
@@ -441,7 +441,7 @@ class Component extends DCLogic {
   finishOrder(order){
     this.setState({ lastOrder: order, submitting:false, stage:"done" });
     if (this.doneTimer) clearTimeout(this.doneTimer);
-    this.doneTimer = setTimeout(() => this.resetToMenu(), (this.M().doneReturnSec || 20) * 1000);
+    this.doneTimer = setTimeout(() => this.resetToMenu(), (this.M().doneReturnSec || 5) * 1000);
   }
 
   /* ---------- render values ---------- */
