@@ -263,14 +263,13 @@
       h += '<div class="sub"><span class="meta">' +
         (o.manual ? '수동 설정 중 · ' + R.timeStr(o.until) + '에 자동으로 돌아가요 <button class="btn sm" data-act="clearOverride">지금 자동으로</button>'
           : '자동 운영 중 · 일요일 09:30~10:35, 13:00~13:40') + '</span>' +
-        '<span class="subtabs">' + bigTab('orders', '주문', S.sub) + bigTab('soldout', '품절' + soldCount(), S.sub) + '</span><span class="subright">' + updChip() + prnChip() +
+        '<span class="subright">' + updChip() + prnChip() +
         '<button class="btn sm ' + (S.autoPrint ? 'on' : '') + '" data-act="autoPrint">자동출력 ' + (S.autoPrint ? 'ON' : 'OFF') + '</button>' +
         '<button class="btn sm ' + (S.printHere ? 'on' : '') + '" data-act="printHere" title="프린터가 연결된 컴퓨터 한 대만 켜 두세요">이 컴퓨터에서 출력 ' + (S.printHere ? 'ON' : 'OFF') + '</button>' +
         '<button class="btn sm" data-act="resetNumber">번호 초기화</button></span></div>';
     }
     el.innerHTML = h;
   }
-  function bigTab(v, label, cur) { return '<button class="btn big ' + (cur === v ? 'on' : '') + '" data-act="sub" data-v="' + v + '">' + label + '</button>'; }
   function tabBtn2(act, v, label, cur) { return '<button class="btn sm ' + (cur === v ? 'on' : '') + '" data-act="' + act + '" data-v="' + v + '">' + label + '</button>'; }
   function soldCount() {
     var so = S.st.soldout, n = R.allItems(menu()).filter(function (it) { return R.itemSoldout(it, so); }).length;
@@ -279,7 +278,7 @@
   }
   function renderMain() {
     var el = document.getElementById('main'); if (!el) return;
-    if (S.tab === 'counter') el.innerHTML = S.sub === 'orders' ? viewOrders() : viewSoldout();
+    if (S.tab === 'counter') { el.innerHTML = viewOrders(); renderSoModal(); }
     else if (S.tab === 'sales') el.innerHTML = viewSales();
     else if (S.tab === 'receipt') { el.innerHTML = viewReceipt(); rcPreview(); }
     else el.innerHTML = viewEditor();
@@ -288,8 +287,10 @@
   /* ---------- 카운터: 주문 ---------- */
   function viewOrders() {
     var list = (S.st.orders || []).filter(function (o) { return S.filter === 'all' || o.status === S.filter; });
-    var h = '<div class="chips" style="margin-bottom:18px">' +
-      [['pending', '대기중'], ['done', '완료'], ['all', '전체']].map(function (f) { return tabBtn2('filter', f[0], f[1], S.filter); }).join('') + '</div>';
+    var sc = soldCount();
+    var h = '<div class="chips order-bar">' +
+      [['pending', '대기중'], ['done', '완료'], ['all', '전체']].map(function (f) { return tabBtn2('filter', f[0], f[1], S.filter); }).join('') +
+      '<span class="spacer"></span><button class="btn so-open ' + (sc ? 'has' : '') + '" data-act="soOpen">품절' + sc + '</button></div>';
     if (!list.length) return h + '<div class="empty">' + (S.filter === 'pending' ? '대기 중인 주문이 없어요' : '주문이 없어요') + '</div>';
     return h + '<div class="orders">' + list.map(function (o) {
       var flags = [o.cash ? '현금결제 예정' : '', o.coupon ? '쿠폰 사용 예정' : ''].filter(Boolean).join(' · ');
@@ -306,14 +307,26 @@
   }
   function findOrder(id) { return (S.st.orders || []).find(function (o) { return o.id === id; }); }
 
-  /* ---------- 카운터: 품절 ---------- */
+  /* ---------- 카운터: 품절 (주문 화면 위에 뜨는 창) ---------- */
+  var $so = document.createElement('div'); $so.id = 'soldout-modal'; document.body.appendChild($so);
+  function renderSoModal() {
+    if (!S.soOpen || S.tab !== 'counter') { if ($so.innerHTML) $so.innerHTML = ''; return; }
+    var body = $so.querySelector('.so-body'), y = body ? body.scrollTop : 0;
+    $so.innerHTML = '<div class="scrim so-scrim" data-act="soScrim"><div class="card so-modal">' +
+      '<div class="so-head"><h2>품절' + soldCount() + '</h2><span class="spacer"></span><button class="btn sm" data-act="soClose">닫기</button></div>' +
+      '<div class="so-body">' + viewSoldout() + '</div></div></div>';
+    var nb = $so.querySelector('.so-body'); if (nb) nb.scrollTop = y;
+  }
+  function openSo() { S.soOpen = true; renderSoModal(); }
+  function closeSo() { S.soOpen = false; renderSoModal(); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.soOpen && !$dlg.innerHTML) closeSo(); });
   function viewSoldout() {
     var so = S.st.soldout, m = menu();
     var sw = function (kind, key, label) {
       var on = !!(so[kind] || {})[key];
       return '<button class="sw ' + (on ? 'on' : '') + '" data-act="soToggle" data-kind="' + kind + '" data-key="' + esc(key) + '"><span class="tog"></span>' + esc(label) + (on ? ' · 품절' : '') + '</button>';
     };
-    var h = '<h2 class="sec">빠른 스위치</h2><div class="quick">' + sw('temps', 'ice', '얼음 소진 (ICE 전체 불가)') + sw('temps', 'hot', 'HOT 전체 불가') +
+    var h = '<h2 class="sec" style="margin-top:0">빠른 스위치</h2><div class="quick">' + sw('temps', 'ice', '얼음 소진 (ICE 전체 불가)') + sw('temps', 'hot', 'HOT 전체 불가') +
       (m.ingredients || []).map(function (i) { return sw('ingredients', i, i + ' 소진'); }).join('') +
       '<button class="btn sm" data-act="soClear" style="align-self:center">품절 모두 해제</button></div>' +
       '<p style="color:var(--mocha);font-size:14px;margin:10px 0 0">재료와 메뉴 연결은 편집 탭에서 바꿀 수 있어요. 품절은 직접 해제할 때까지 유지돼요.</p>';
@@ -805,15 +818,15 @@
     var a = t.dataset.act, v = t.dataset.v, d = S.draft;
     if (a === 'scrim') { if (ev.target === t) { S.edit = null; renderModal(); } return; }
     if (a === 'prnScrim') { if (ev.target === t) closePrinter(); return; }
+    if (a === 'soScrim') { if (ev.target === t) closeSo(); return; }
     switch (a) {
       case 'login': return doLogin();
       case 'logout': return logout();
       case 'tab':
         if (S.tab === 'edit' && v !== 'edit' && S.dirty && !await ask('편집 내용이 저장되지 않았어요. 다른 탭으로 갈까요? (편집 내용은 그대로 남아 있어요)')) return;
         if (S.tab === 'receipt' && v !== 'receipt' && S.rcDirty && !await ask('영수증 설정이 저장되지 않았어요. 다른 탭으로 갈까요? (바꾼 내용은 그대로 남아 있어요)')) return;
-        S.tab = v; if (v === 'sales' && !S.sales) loadSales(); if (v === 'edit' && !S.dirty) S.draft = null;
+        S.tab = v; if (v !== 'counter' && S.soOpen) closeSo(); if (v === 'sales' && !S.sales) loadSales(); if (v === 'edit' && !S.dirty) S.draft = null;
         document.getElementById('main').innerHTML = ''; render(); window.scrollTo(0, 0); return;
-      case 'sub': S.sub = v; renderTop(); renderMain(); return;
       case 'filter': S.filter = v; renderMain(); return;
       case 'autoPrint': S.autoPrint = !S.autoPrint; LS.set('autoPrint', S.autoPrint); renderTop(); return;
       case 'printHere': S.printHere = !S.printHere; LS.set('printHere', S.printHere); renderTop(); return;
@@ -866,6 +879,8 @@
         if (!await ask(dl.number + '번 주문을 목록에서 지울까요?' + (dl.status === 'done' ? '\n완료된 주문이라 매출 기록에는 그대로 남아요' : ''), '삭제', true)) return;
         api.deleteOrder(dl.id).then(function () { poller.refresh(); }); return;
       }
+      case 'soOpen': return openSo();
+      case 'soClose': return closeSo();
       case 'soToggle': {
         var so = clone(S.st.soldout), grp = so[t.dataset.kind] = so[t.dataset.kind] || {}, key = t.dataset.key;
         if (grp[key]) delete grp[key]; else grp[key] = true; return saveSoldout(so);
