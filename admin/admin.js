@@ -213,23 +213,49 @@
       '<p class="gd-desc">설치·일요일 운영·화면 버튼·문제 해결을 사진과 함께 정리한 PDF예요.<br>관리자 비밀번호를 한 번 더 넣어 주세요.</p>' +
       '<input type="password" class="gd-pw" placeholder="관리자 비밀번호" autocomplete="off">' +
       '<div class="gd-msg"></div>' +
-      '<div class="row gd-btns"><button type="button" class="btn" data-gd="close">닫기</button>' +
+      '<div class="row gd-btns"><button type="button" class="gd-up" data-gd="up">설명서 파일 바꾸기</button><span class="spacer"></span><button type="button" class="btn" data-gd="close">닫기</button>' +
+      '<input type="file" accept="application/pdf,.pdf" class="gd-file" hidden>' +
       '<button type="submit" class="btn primary gd-go">내려받기</button></div></form></div>';
     document.body.appendChild($gd);
     var form = $gd.querySelector('form'), pw = $gd.querySelector('.gd-pw');
     $gd.querySelector('.gd-scrim').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeGuide(); });
     $gd.querySelector('[data-gd=close]').addEventListener('click', closeGuide);
     form.addEventListener('submit', function (e) { e.preventDefault(); downloadGuide(pw.value); });
+    var file = $gd.querySelector('.gd-file');
+    $gd.querySelector('[data-gd=up]').addEventListener('click', function () {
+      var m = $gd.querySelector('.gd-msg');
+      if (!pw.value) { m.textContent = '먼저 관리자 비밀번호를 넣어 주세요'; m.className = 'gd-msg err'; pw.focus(); return; }
+      file.click();
+    });
+    file.addEventListener('change', function () { if (file.files[0]) uploadGuide(pw.value, file.files[0]); file.value = ''; });
     setTimeout(function () { pw.focus(); }, 30);
   }
   function closeGuide() { if ($gd) { $gd.remove(); $gd = null; } }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $gd) closeGuide(); });
+  function uploadGuide(pw, f) {
+    var msg = $gd.querySelector('.gd-msg');
+    if (f.size > 3 * 1024 * 1024) { msg.textContent = '파일이 너무 커요 (3MB 이하)'; msg.className = 'gd-msg err'; return; }
+    msg.textContent = '올리는 중…'; msg.className = 'gd-msg';
+    var rd = new FileReader();
+    rd.onload = function () {
+      fetch(R.SERVER + '/api/guide', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Password': pw },
+        body: JSON.stringify({ action: 'upload', pdf: String(rd.result).split(',')[1] || '', name: f.name }) })
+        .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) {
+          if (res.status === 401) throw new Error('비밀번호가 맞지 않아요');
+          if (!res.ok) throw new Error(d.error || '올리지 못했어요 (' + res.status + ')');
+          if ($gd) { msg.textContent = '새 설명서를 올렸어요 (' + (d.meta.bytes / 1048576).toFixed(1) + 'MB). 이제 모든 컴퓨터에서 이 파일을 받아요'; msg.className = 'gd-msg ok'; }
+        }); })
+        .catch(function (err) { if ($gd) { msg.textContent = String((err && err.message) || err); msg.className = 'gd-msg err'; } });
+    };
+    rd.readAsDataURL(f);
+  }
   function downloadGuide(pw) {
     var msg = $gd.querySelector('.gd-msg'), go = $gd.querySelector('.gd-go');
     if (!pw) { msg.textContent = '비밀번호를 넣어 주세요'; return; }
     go.disabled = true; go.textContent = '받는 중…'; msg.textContent = ''; msg.className = 'gd-msg';
     fetch(R.SERVER + '/api/guide', { headers: { 'X-Admin-Password': pw } }).then(function (res) {
       if (res.status === 401) throw new Error('비밀번호가 맞지 않아요');
+      if (res.status === 404) throw new Error('아직 설명서 파일이 없어요. 왼쪽 아래 "설명서 파일 바꾸기"로 PDF를 올려 주세요');
       if (!res.ok) return res.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || '내려받지 못했어요 (' + res.status + ')'); });
       return res.blob();
     }).then(function (blob) {

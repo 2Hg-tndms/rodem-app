@@ -268,3 +268,6 @@ table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-c
 .gd-msg { min-height: 22px; margin: 8px 2px 4px; font-size: 14px; color: var(--mocha); }
 .gd-msg.err { color: #B3261E; }
 .gd-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.gd-btns .spacer { flex: 1; }
+.gd-up { background: none; border: 0; padding: 4px 2px; font-size: 13px; color: var(--mocha); text-decoration: underline; cursor: pointer; }
+.gd-msg.ok { color: #1E7A45; }

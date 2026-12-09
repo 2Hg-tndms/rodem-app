@@ -113,6 +113,6 @@
 - 매뉴얼 문서를 파트별 탭으로 나눔(한눈에 보기 / 1.설치 / 2.일요일 운영 / 3.관리자 앱 화면 / 4.키오스크 화면 / 5.업데이트·백업 / 6.문제 해결). 실제 화면 사진 19장에 빨간 번호 + 번호별 버튼 설명 표
 - PDF(25쪽, 2.3MB)는 저장소(공개)에 두지 않고 서버 Redis `app:guide`(base64) + `app:guide:meta` 에 보관
 - `api/guide.js`: GET = PDF 내려받기, GET ?meta=1 = 정보, POST {action:'upload', pdf} = 바꾸기(4MB 이하, PDF 확인). 모두 관리자 비밀번호 필요
-- 바꿀 때: `ADMIN_PASSWORD=... node tools/upload-guide.js 설명서.pdf`
+- 바꿀 때: 사용 설명서 창 왼쪽 아래 '설명서 파일 바꾸기'(비밀번호 넣고 PDF 고르기, 3MB 이하) 또는 `ADMIN_PASSWORD=... node tools/upload-guide.js 설명서.pdf`
 - 관리자 화면 오른쪽 아래 '? 사용 설명서' 버튼 → 비밀번호 다시 입력 → 내려받기 (서버 화면이라 모든 앱 버전에서 보임)
 - 앱 v1.5.0: 내려받기를 묻지 않고 '다운로드' 폴더에 저장 후 바로 열기(will-download). v1.4 이하는 저장 위치를 묻는 창이 뜸
