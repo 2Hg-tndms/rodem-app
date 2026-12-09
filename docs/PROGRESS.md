@@ -108,3 +108,11 @@
 - Windows 자동 업데이트: updater.js (electron-updater, generic). publish url = releases/download/admin-latest | kioskpc-latest (워크플로가 latest.yml + exe + blockmap 덮어씀). 15초 뒤·4시간마다 확인, 자동 다운로드, 끌 때 설치. 관리자 화면 '새 버전 x 준비됨' 버튼(rodemNative.update), 오른쪽 아래 버전 표시. PC 키오스크는 일요일 9~14시 밖 + 10분 무입력 시 조용히 설치·재시작. 1.3.0 앱으로 1.4.0 이 잡히는 것 실제 확인(NsisUpdater 테스트)
 - 안드로이드 자동 업데이트(1.1.0): Updater.java — GitHub API 의 kiosk-v 최신 apk, 1분 뒤·6시간마다, 일요일 9~14시 안 물음, 나중에=24시간, 캐시에 받아 FileProvider 로 설치 화면, REQUEST_INSTALL_PACKAGES, 설치 전 stopLockTask, 돌아오면 다시 고정
 - 설치·운영 매뉴얼: Claude Docs 문서 https://claude.ai/artifact/UbSBuAeP1PSoZsey1q1dRN
+
+## 매뉴얼 개편 + 앱 안 사용 설명서 (2026-12-10, 관리자 앱 v1.5.0)
+- 매뉴얼 문서를 파트별 탭으로 나눔(한눈에 보기 / 1.설치 / 2.일요일 운영 / 3.관리자 앱 화면 / 4.키오스크 화면 / 5.업데이트·백업 / 6.문제 해결). 실제 화면 사진 19장에 빨간 번호 + 번호별 버튼 설명 표
+- PDF(25쪽, 2.3MB)는 저장소(공개)에 두지 않고 서버 Redis `app:guide`(base64) + `app:guide:meta` 에 보관
+- `api/guide.js`: GET = PDF 내려받기, GET ?meta=1 = 정보, POST {action:'upload', pdf} = 바꾸기(4MB 이하, PDF 확인). 모두 관리자 비밀번호 필요
+- 바꿀 때: `ADMIN_PASSWORD=... node tools/upload-guide.js 설명서.pdf`
+- 관리자 화면 오른쪽 아래 '? 사용 설명서' 버튼 → 비밀번호 다시 입력 → 내려받기 (서버 화면이라 모든 앱 버전에서 보임)
+- 앱 v1.5.0: 내려받기를 묻지 않고 '다운로드' 폴더에 저장 후 바로 열기(will-download). v1.4 이하는 저장 위치를 묻는 창이 뜸

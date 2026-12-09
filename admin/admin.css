@@ -242,7 +242,7 @@ table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-c
 
 /* ---------- 앱 업데이트 · 버전 ---------- */
 .upd-chip { background: #1E7A45; color: #fff; }
-.app-ver { position: fixed; right: 12px; bottom: 8px; font-size: 12px; color: #a39a91; pointer-events: none; z-index: 5; }
+.app-ver { position: fixed; right: 14px; bottom: 6px; font-size: 12px; color: #a39a91; pointer-events: none; z-index: 5; }
 
 /* ---------- 카운터: 품절 버튼 · 품절 창 ---------- */
 .order-bar { margin-bottom: 18px; }
@@ -253,3 +253,18 @@ table.agg td:nth-child(2) { width: 80px; text-align: right; } table.agg td:nth-c
 .so-head { display: flex; align-items: center; gap: 12px; padding: 18px 26px; border-bottom: 1px solid var(--ink-10); }
 .so-head h2 { margin: 0; font-size: 24px; }
 .so-body { overflow-y: auto; padding: 20px 26px 28px; }
+
+/* 사용 설명서 버튼 (오른쪽 아래) */
+.guide-btn { position: fixed; right: 14px; bottom: 26px; z-index: 6; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 8px;
+  border-radius: 999px; background: #fff; color: var(--ink, #2a2228); font-size: 15px; font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 4px 14px rgba(0,0,0,.16), inset 0 0 0 1px rgba(0,0,0,.07); }
+.guide-btn .q { width: 26px; height: 26px; border-radius: 50%; background: var(--terracotta, #D46A4F); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+.guide-btn:hover { background: #FFF7F0; }
+.gd-scrim { z-index: 70; }
+.gd { width: min(460px, 100%); }
+.gd-desc { color: var(--mocha); margin: 0 0 18px; line-height: 1.6; }
+.gd-pw { width: 100%; height: 54px; border-radius: var(--radius-nav); border: 2px solid var(--ink-10); padding: 0 16px; font-size: 19px; background: var(--surface-1); outline: none; }
+.gd-pw:focus { border-color: var(--tan, #C8A27E); }
+.gd-msg { min-height: 22px; margin: 8px 2px 4px; font-size: 14px; color: var(--mocha); }
+.gd-msg.err { color: #B3261E; }
+.gd-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }

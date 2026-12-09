@@ -50,6 +50,18 @@ function createWindow() {
     if (isMain && code !== -3) win.loadURL(offlinePage(desc || code));
   });
 
+  // 내려받기 (사용 설명서 PDF 등): 묻지 않고 '다운로드' 폴더에 저장한 뒤 바로 열기
+  win.webContents.session.on('will-download', (e, item) => {
+    let name = item.getFilename() || '';
+    if (item.getMimeType() === 'application/pdf' && !/\.pdf$/i.test(name)) name = 'RODEM 사용설명서.pdf';
+    name = name.replace(/[\\/:*?"<>|]/g, '_') || 'download';
+    const dir = app.getPath('downloads'), ext = path.extname(name), base = name.slice(0, name.length - ext.length);
+    let file = path.join(dir, name);
+    for (let i = 1; require('fs').existsSync(file) && i < 100; i++) file = path.join(dir, base + ' (' + i + ')' + ext);
+    item.setSavePath(file);
+    item.once('done', (ev, state) => { if (state === 'completed') shell.openPath(file); });
+  });
+
   // 다른 사이트 링크는 기본 브라우저로
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => {

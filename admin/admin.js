@@ -196,8 +196,58 @@
     if ((S.dirty || S.rcDirty) && !await ask('저장하지 않은 내용이 있어요. 그래도 나갈까요?')) return;
     R.clearPw(); if (poller) poller.stop(); poller = null; S.authed = false; S.st = null; renderLogin();
   }
+  /* ---------- 사용 설명서: 오른쪽 아래 버튼 → 비밀번호 다시 입력 → PDF 내려받기 ---------- */
+  var $gd = null, $gdBtn = null;
+  function showGuideBtn() {
+    if ($gdBtn) return;
+    $gdBtn = document.createElement('button'); $gdBtn.className = 'guide-btn'; $gdBtn.type = 'button';
+    $gdBtn.innerHTML = '<span class="q">?</span>사용 설명서'; $gdBtn.title = '사용 설명서 (PDF) 내려받기';
+    $gdBtn.addEventListener('click', openGuide);
+    document.body.appendChild($gdBtn);
+  }
+  function openGuide() {
+    if ($gd) return;
+    $gd = document.createElement('div');
+    $gd.innerHTML = '<div class="scrim gd-scrim"><form class="card dialog gd" autocomplete="off">' +
+      '<h3>사용 설명서 내려받기</h3>' +
+      '<p class="gd-desc">설치·일요일 운영·화면 버튼·문제 해결을 사진과 함께 정리한 PDF예요.<br>관리자 비밀번호를 한 번 더 넣어 주세요.</p>' +
+      '<input type="password" class="gd-pw" placeholder="관리자 비밀번호" autocomplete="off">' +
+      '<div class="gd-msg"></div>' +
+      '<div class="row gd-btns"><button type="button" class="btn" data-gd="close">닫기</button>' +
+      '<button type="submit" class="btn primary gd-go">내려받기</button></div></form></div>';
+    document.body.appendChild($gd);
+    var form = $gd.querySelector('form'), pw = $gd.querySelector('.gd-pw');
+    $gd.querySelector('.gd-scrim').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeGuide(); });
+    $gd.querySelector('[data-gd=close]').addEventListener('click', closeGuide);
+    form.addEventListener('submit', function (e) { e.preventDefault(); downloadGuide(pw.value); });
+    setTimeout(function () { pw.focus(); }, 30);
+  }
+  function closeGuide() { if ($gd) { $gd.remove(); $gd = null; } }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $gd) closeGuide(); });
+  function downloadGuide(pw) {
+    var msg = $gd.querySelector('.gd-msg'), go = $gd.querySelector('.gd-go');
+    if (!pw) { msg.textContent = '비밀번호를 넣어 주세요'; return; }
+    go.disabled = true; go.textContent = '받는 중…'; msg.textContent = ''; msg.className = 'gd-msg';
+    fetch(R.SERVER + '/api/guide', { headers: { 'X-Admin-Password': pw } }).then(function (res) {
+      if (res.status === 401) throw new Error('비밀번호가 맞지 않아요');
+      if (!res.ok) return res.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || '내려받지 못했어요 (' + res.status + ')'); });
+      return res.blob();
+    }).then(function (blob) {
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'RODEM 사용설명서.pdf'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      closeGuide(); toast('사용 설명서를 내려받았어요');
+    }).catch(function (err) {
+      if (!$gd) return;
+      msg.textContent = err && err.message === 'Failed to fetch' ? '인터넷 연결을 확인해 주세요' : String((err && err.message) || err);
+      msg.className = 'gd-msg err'; go.disabled = false; go.textContent = '내려받기';
+      var p = $gd.querySelector('.gd-pw'); p.select(); p.focus();
+    });
+  }
+
   function enter() {
     S.authed = true;
+    showGuideBtn();
     poller = R.createPoller({
       orders: true,
       onState: function (st) { if (S.soLocal) st.soldout = S.soLocal; S.st = st; S.netOk = true; autoPrint(st.orders); render(); },
