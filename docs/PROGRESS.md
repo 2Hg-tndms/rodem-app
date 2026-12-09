@@ -17,7 +17,7 @@
 
 서버 주소: **https://rodem-app.vercel.app**
 
-다음: 실제 프린터로 출력 확인(프린터 버튼 → 테스트 출력, 영수증 탭 → 이 종이 테스트 출력) 후 **8단계 자동 업데이트, 설치·운영 매뉴얼**
+다음: 실제 프린터로 출력 확인(프린터 버튼 → 테스트 출력, 영수증 탭 → 이 종이 테스트 출력) → 다음 **9단계 매출 엑셀 내보내기**
 
 결정 사항 전체: claude.ai 프로젝트 문서 `RODEM-app-plan`
 
@@ -101,3 +101,10 @@
 - 서명: 저장소에 키 없음. GitHub Secret `KIOSK_KEYSTORE_B64`, `KIOSK_KEY_PASSWORD` → 있으면 그 키로 서명하고 Releases(kiosk-v버전, make_latest false)에 올림. 없으면 디버그 키로 빌드만(아티팩트)
 - 워크플로 .github/workflows/kiosk.yml (ubuntu, JDK 21): npm ci → cap sync → assembleRelease → apksigner·aapt2 로 서명/패키지/버전 확인. 빌드 실패 시 오류를 ::error 알림으로 남김 (공개 API annotations 로 읽을 수 있음)
 - 작업 환경에서는 Android SDK·Gradle 다운로드가 막혀 로컬 빌드 불가 → CI 로만 빌드
+
+## 8단계 PC 키오스크 + 자동 업데이트 + 매뉴얼 (2026-12-10)
+- 사용자 확인(12-10): 태블릿 키오스크·실제 프린터 출력 모두 정상
+- PC 키오스크 RODEM KIOSK (Windows): desktop/ 의 두 번째 프로그램(kiosk-main.js, kiosk-builder.json, extraMetadata 로 이름·main 바꿈). 키오스크 모드, 화면 꺼짐 방지, 단축키·닫기 막기, Ctrl+Shift+Q → 관리 창(kiosk-exit.html) 비밀번호(서버 /api/admin login, 연결 안 되면 rodem SHA-256) → 끄기/새로고침/자동 실행/업데이트 설치. 처음 설치 시 로그인 자동 실행 켬
+- Windows 자동 업데이트: updater.js (electron-updater, generic). publish url = releases/download/admin-latest | kioskpc-latest (워크플로가 latest.yml + exe + blockmap 덮어씀). 15초 뒤·4시간마다 확인, 자동 다운로드, 끌 때 설치. 관리자 화면 '새 버전 x 준비됨' 버튼(rodemNative.update), 오른쪽 아래 버전 표시. PC 키오스크는 일요일 9~14시 밖 + 10분 무입력 시 조용히 설치·재시작. 1.3.0 앱으로 1.4.0 이 잡히는 것 실제 확인(NsisUpdater 테스트)
+- 안드로이드 자동 업데이트(1.1.0): Updater.java — GitHub API 의 kiosk-v 최신 apk, 1분 뒤·6시간마다, 일요일 9~14시 안 물음, 나중에=24시간, 캐시에 받아 FileProvider 로 설치 화면, REQUEST_INSTALL_PACKAGES, 설치 전 stopLockTask, 돌아오면 다시 고정
+- 설치·운영 매뉴얼: Claude Docs 문서 https://claude.ai/artifact/UbSBuAeP1PSoZsey1q1dRN
