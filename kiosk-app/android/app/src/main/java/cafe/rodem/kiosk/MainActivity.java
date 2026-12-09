@@ -23,9 +23,11 @@ import com.getcapacitor.BridgeActivity;
  * - 앱 고정: 켤 때 한 번 "앱을 고정할까요?" 를 물어봄. 풀 때는 뒤로 + 최근 앱 버튼을 함께 길게 누르기(기기마다 다름)
  * - 뒤로 버튼으로 앱이 꺼지지 않음
  * - 태블릿 글자 크기 설정과 상관없이 화면 글자 크기 고정
+ * - 자동 업데이트(Updater): 새 버전이 있으면 물어보고 받아서 설치 화면을 띄움
  */
 public class MainActivity extends BridgeActivity {
     private boolean askedPin = false;
+    private Updater updater;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -45,12 +47,19 @@ public class MainActivity extends BridgeActivity {
             wv.getSettings().setTextZoom(100);          // 시스템 글자 크기 무시
             wv.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         } catch (Exception ignored) { }
+
+        updater = new Updater(this);   // 자동 업데이트 (켜고 1분 뒤, 6시간마다 확인)
+        updater.start();
     }
 
     @Override
     public void onResume() {
         super.onResume();
         hideSystemBars();
+        if (updater != null) {
+            boolean busyInstall = updater.onResume();
+            if (!busyInstall && updater.repin) { updater.repin = false; handler.postDelayed(this::pinApp, 1500); }
+        }
     }
 
     @Override

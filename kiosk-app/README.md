@@ -17,9 +17,15 @@
 - 태블릿 글자 크기 설정과 상관없이 화면이 깨지지 않게 글자 크기 고정
 - 인터넷이 끊기면 "잠시 연결이 끊겼어요" 화면 → 10초마다 자동 재시도
 
+## 자동 업데이트 (1.1.0~)
+- 켜고 1분 뒤, 그다음 6시간마다 GitHub Releases 에서 `kiosk-v` 최신 버전을 확인 (`Updater.java`)
+- 새 버전이 있으면 "업데이트할까요? (관리자만 눌러 주세요)" 창 → 업데이트 → 받기 → 안드로이드 설치 화면에서 **설치**
+  - 처음 한 번은 "이 출처 허용"(RODEM KIOSK)을 켜야 해요 — 앱이 설정 화면으로 안내
+  - 설치 화면을 띄우려고 앱 고정을 잠깐 풀고, 돌아오면 다시 고정을 물어봐요
+- 일요일 9~14시(한국)에는 묻지 않음. "나중에"를 누르면 하루 동안 안 물음
+- 1.0.0 에는 업데이트 기능이 없어서 1.1.0 은 한 번 직접 설치해야 함 (덮어 설치, 지울 필요 없음)
+
 ## 개발
 - Capacitor 8 (`kiosk-app/`), 네이티브 동작은 `android/app/src/main/java/cafe/rodem/kiosk/MainActivity.java`
 - 출시: `package.json` 의 version 을 올려 main 에 push → GitHub Actions 가 APK 를 만들어 Releases(태그 kiosk-v버전)에 올림
 - 서명 키는 **저장소에 넣지 않아요**. GitHub 저장소 Settings → Secrets and variables → Actions 의 `KIOSK_KEYSTORE_B64`(키 파일 base64), `KIOSK_KEY_PASSWORD` 로 서명해요. 같은 키로 서명해야 새 버전을 덮어 설치할 수 있으니 키 파일은 따로 잘 보관하세요. Secret 이 없으면 디버그 키로 만들고 Releases 에는 올리지 않아요.
-
-_첫 출시: 2026-12-09 (서명 키 Secret 등록 후)_
